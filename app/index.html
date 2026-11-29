@@ -994,6 +994,80 @@
         $("#celebration-dialog").showModal();
       }
 
+      function normalizeBackupData(imported) {
+        if (!imported || typeof imported !== "object") return null;
+
+        let timetable = imported.timetable;
+        if (!Array.isArray(timetable) || timetable.length !== 6) {
+          timetable = DAYS.map(() => Array(7).fill(""));
+        } else {
+          timetable = timetable.map((dayArr) => {
+            if (!Array.isArray(dayArr)) return Array(7).fill("");
+            const cleanDay = dayArr.slice(0, 7).map((s) => typeof s === "string" ? s.trim().slice(0, 80) : "");
+            while (cleanDay.length < 7) cleanDay.push("");
+            return cleanDay;
+          });
+        }
+
+        const attendance = {};
+        if (imported.attendance && typeof imported.attendance === "object" && !Array.isArray(imported.attendance)) {
+          Object.entries(imported.attendance).forEach(([id, rec]) => {
+            if (rec && typeof rec === "object") {
+              const status = String(rec.status || "").toLowerCase();
+              if (["present", "absent", "cancelled"].includes(status)) {
+                const slot = Number(rec.slot);
+                const safeSlot = Number.isInteger(slot) && slot >= 0 && slot < 7 ? slot : 0;
+                attendance[id] = {
+                  date: String(rec.date || todayKey()),
+                  subject: String(rec.subject || "").trim().slice(0, 80),
+                  slot: safeSlot,
+                  status: status
+                };
+              }
+            }
+          });
+        }
+
+        const extras = {};
+        if (imported.extras && typeof imported.extras === "object" && !Array.isArray(imported.extras)) {
+          Object.entries(imported.extras).forEach(([dateKey, items]) => {
+            if (Array.isArray(items)) {
+              const cleanItems = items.map((item) => {
+                if (!item || typeof item !== "object") return null;
+                const slot = Number(item.slot);
+                const safeSlot = Number.isInteger(slot) && slot >= 0 && slot < 7 ? slot : 0;
+                return {
+                  id: String(item.id || `extra:${dateKey}:${safeSlot}:${Date.now().toString(36)}`),
+                  slot: safeSlot,
+                  subject: String(item.subject || "").trim().slice(0, 80)
+                };
+              }).filter(Boolean);
+              if (cleanItems.length > 0) {
+                extras[dateKey] = cleanItems;
+              }
+            }
+          });
+        }
+
+        const timetableOverrides = typeof imported.timetableOverrides === "object" && imported.timetableOverrides ? imported.timetableOverrides : {};
+        const dayOverrides = typeof imported.dayOverrides === "object" && imported.dayOverrides ? imported.dayOverrides : {};
+        const dayUndo = typeof imported.dayUndo === "object" && imported.dayUndo ? imported.dayUndo : {};
+        const notified = typeof imported.notified === "object" && imported.notified ? imported.notified : {};
+        const saturdayHolidayClasses = Boolean(imported.saturdayHolidayClasses);
+
+        return {
+          version: 1,
+          timetable,
+          attendance,
+          extras,
+          notified,
+          timetableOverrides,
+          dayOverrides,
+          dayUndo,
+          saturdayHolidayClasses
+        };
+      }
+
       function validData(value) {
         return value && value.version === 1 &&
           Array.isArray(value.timetable) && value.timetable.length === 6 &&
@@ -1020,11 +1094,9 @@
           const saved = localStorage.getItem(STORAGE_KEY);
           if (saved === null) return newData();
           const parsed = JSON.parse(saved);
-          if (!validData(parsed)) throw new Error("The saved data does not match the supported format.");
-          if (!parsed.timetableOverrides) parsed.timetableOverrides = {};
-          if (!parsed.dayOverrides) parsed.dayOverrides = {};
-          if (!parsed.dayUndo) parsed.dayUndo = {};
-          return parsed;
+          const normalized = normalizeBackupData(parsed);
+          if (!normalized) throw new Error("The saved data does not match the supported format.");
+          return normalized;
         } catch (error) {
           storageError = `Could not read your saved attendance data: ${error.message}`;
           return newData();
@@ -1742,22 +1814,24 @@
 
       function importBackupContent(content) {
         try {
-          const imported = JSON.parse(content);
-          if (!validData(imported)) throw new Error("The selected file is not a valid Classmate backup.");
-          if (!imported.timetableOverrides) imported.timetableOverrides = {};
-          if (!imported.dayOverrides) imported.dayOverrides = {};
-          if (!imported.dayUndo) imported.dayUndo = {};
+          const parsed = JSON.parse(content);
+          const normalized = normalizeBackupData(parsed);
+          if (!normalized) throw new Error("The selected file is not a valid Classmate backup JSON.");
+
           const previous = data;
-          data = imported;
+          data = normalized;
           if (!saveData()) {
             data = previous;
             return;
           }
           timetableDraft = null;
           render();
-          showToast("Backup imported. Your local attendance data has been updated.");
+
+          const recordCount = Object.keys(data.attendance).length;
+          const subjectCount = allSubjects().length;
+          showToast(`Backup restored! Restored timetable (${subjectCount} subjects) and ${recordCount} attendance records.`);
         } catch (error) {
-          showToast(`Could not import this backup: ${error.message}`, true);
+          showToast(`Could not import backup: ${error.message}`, true);
         }
       }
 
