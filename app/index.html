@@ -841,7 +841,7 @@
         const date = dateFromKey(key);
         return date.getDay() === 0 || (date.getDay() === 6 && [1, 3].includes(Math.ceil(date.getDate() / 7)));
       };
-      const humanDate = (key, options = { weekday: "long", month: "long", day: "numeric" }) =>
+      const humanDate = (key, options = { weekday: "long", day: "numeric", month: "long", year: "numeric" }) =>
         dateFromKey(key).toLocaleDateString(undefined, options);
       const newData = () => ({
         version: 1,
@@ -1070,17 +1070,26 @@
 
       function classActions(item, date, mode = "attendance") {
         const safeId = esc(item.id);
+        const buttons = [];
+
         if (item.status === "cancelled") {
-          return `<button class="button small" type="button" data-action="clear-status" data-id="${safeId}">Undo cancellation</button>`;
+          buttons.push(`<button class="button small" type="button" data-action="clear-status" data-id="${safeId}">Undo cancellation</button>`);
+        } else {
+          buttons.push(
+            `<button class="button small good" type="button" data-action="mark" data-id="${safeId}" data-date="${date}" data-status="present">Present</button>`,
+            `<button class="button small danger" type="button" data-action="mark" data-id="${safeId}" data-date="${date}" data-status="absent">Absent</button>`,
+            `<button class="button small" type="button" data-action="mark" data-id="${safeId}" data-date="${date}" data-status="cancelled">Cancelled</button>`
+          );
         }
-        const buttons = [
-          `<button class="button small good" type="button" data-action="mark" data-id="${safeId}" data-date="${date}" data-status="present">Present</button>`,
-          `<button class="button small danger" type="button" data-action="mark" data-id="${safeId}" data-date="${date}" data-status="absent">Absent</button>`,
-          `<button class="button small" type="button" data-action="mark" data-id="${safeId}" data-date="${date}" data-status="cancelled">Cancelled</button>`
-        ];
-        if (mode === "prompt") buttons.push(
-          `<button class="button small soft" type="button" data-action="extra-open" data-go-timetable="true" data-date="${date}" data-slot="${item.slot}">Extra class</button>`
-        );
+
+        if (mode === "prompt") {
+          buttons.push(`<button class="button small soft" type="button" data-action="extra-open" data-go-timetable="true" data-date="${date}" data-slot="${item.slot}">Extra class</button>`);
+        }
+
+        if (item.extra) {
+          buttons.push(`<button class="button small danger" type="button" data-action="remove-extra" data-id="${safeId}" data-date="${date}">Remove extra</button>`);
+        }
+
         return buttons.join("");
       }
 
@@ -1132,7 +1141,7 @@
       function dashboardPage() {
         const stats = subjectStats();
         const todayClasses = getClasses(todayKey());
-        const nextHeading = isHoliday(todayKey()) ? "Today · Holiday" : `Today's classes · ${humanDate(todayKey(), { month: "short", day: "numeric" })}`;
+        const nextHeading = isHoliday(todayKey()) ? "Today · Holiday" : `Today's classes · ${humanDate(todayKey(), { day: "numeric", month: "short", year: "numeric" })}`;
         const setup = allSubjects().length ? "" : `<div class="alert-card"><span class="alert-symbol">✦</span><div class="alert-body"><h3>Set up your weekly timetable</h3><p>Add subject names to fixed class periods. Your data stays on this device.</p><a class="button small soft" href="#timetable" style="margin-top:9px">Set up timetable</a></div></div>`;
         const promptList = reminderPrompts();
         return `${setup}<div class="grid">
@@ -1330,7 +1339,7 @@
           if (id === activeId) $("#page-title").textContent = title;
         });
         $("#eyebrow").textContent = activeId === "dashboard" ? "YOUR STUDENT SPACE" : "YOUR STUDENT SPACE · " + pages[activeId][0].toUpperCase();
-        $("#today-label").textContent = humanDate(todayKey(), { weekday: "short", month: "short", day: "numeric" });
+        $("#today-label").textContent = humanDate(todayKey(), { weekday: "short", day: "numeric", month: "short", year: "numeric" });
         $$("#top-nav a").forEach((link) => {
           if (link.dataset.page === activeId) link.setAttribute("aria-current", "page");
           else link.removeAttribute("aria-current");
@@ -1466,6 +1475,26 @@
         }
         location.hash = "#timetable";
         window.requestAnimationFrame(() => window.requestAnimationFrame(() => openExtraDialog(date, slot)));
+      }
+
+      function removeExtraClass(id, date) {
+        if (!data.extras[date]) return;
+        const initialLen = data.extras[date].length;
+        data.extras[date] = data.extras[date].filter((item) => item.id !== id);
+        if (data.extras[date].length === 0) {
+          delete data.extras[date];
+        }
+        if (data.attendance[id]) {
+          delete data.attendance[id];
+        }
+        Object.keys(data.notified).forEach((key) => {
+          if (key.startsWith(id)) {
+            delete data.notified[key];
+          }
+        });
+        saveData();
+        render();
+        showToast("Extra class removed.");
       }
 
       function addExtra(date, slot, subject) {
@@ -1741,6 +1770,8 @@
           setAttendance(item.id, button.dataset.date, item.subject, item.slot, button.dataset.status, item.extra);
         } else if (action === "clear-status") {
           clearAttendance(button.dataset.id);
+        } else if (action === "remove-extra") {
+          removeExtraClass(button.dataset.id, button.dataset.date);
         } else if (action === "extra-open") {
           const date = button.dataset.date || selectedDate;
           const slot = button.dataset.slot === undefined ? null : Number(button.dataset.slot);
