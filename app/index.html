@@ -515,22 +515,27 @@
     .chat-proposal { margin-top: 8px; padding: 10px; background: var(--surface); border-radius: 8px; border: 1px solid var(--brand); color: var(--ink); }
     .chat-proposal .button { margin-top: 8px; width: 100%; }
     .chat-typing { font-style: italic; color: var(--muted); font-size: 11px; align-self: flex-start; margin-left: 4px; }
+    /* Top Screen Running Cat */
     .pixel-cat-container {
-      position: relative;
-      width: 100%;
-      height: 35px;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 30px;
+      z-index: 9998;
+      pointer-events: none;
       overflow: hidden;
-      margin-top: -15px;
     }
     .pixel-cat {
       position: absolute;
-      bottom: 0;
+      top: 2px;
       left: -40px;
-      font-size: 26px;
+      font-size: 24px;
       cursor: pointer;
       user-select: none;
+      pointer-events: auto;
       will-change: left, transform;
-      animation: cat-run 10s linear infinite alternate;
+      animation: cat-run 12s linear infinite alternate;
       transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
     .pixel-cat.jumping {
@@ -538,10 +543,51 @@
     }
     @keyframes cat-run {
       0% { left: -40px; transform: scaleX(1); }
-      49.9% { left: calc(100% + 40px); transform: scaleX(1); }
-      50% { left: calc(100% + 40px); transform: scaleX(-1); }
+      49.9% { left: calc(100vw + 40px); transform: scaleX(1); }
+      50% { left: calc(100vw + 40px); transform: scaleX(-1); }
       99.9% { left: -40px; transform: scaleX(-1); }
       100% { left: -40px; transform: scaleX(1); }
+    }
+
+    /* Sleeping Cat on Report Bug Button */
+    .report-bug-btn {
+      position: relative;
+      overflow: visible !important;
+    }
+    .sleeping-cat-container {
+      position: absolute;
+      top: -16px;
+      right: 4px;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+    }
+    .sleeping-cat-svg {
+      filter: drop-shadow(0px 2px 3px rgba(0,0,0,0.25));
+    }
+    .zzz-container {
+      position: absolute;
+      top: -10px;
+      left: -2px;
+      width: 24px;
+      height: 24px;
+    }
+    .zzz {
+      position: absolute;
+      font-family: Inter, ui-sans-serif, sans-serif;
+      font-weight: 800;
+      color: var(--brand);
+      opacity: 0;
+      animation: zzz-float 2.7s infinite ease-out;
+    }
+    .zzz.z1 { font-size: 9px; left: 0px; animation-delay: 0s; }
+    .zzz.z2 { font-size: 11px; left: 6px; animation-delay: 0.9s; }
+    .zzz.z3 { font-size: 14px; left: 13px; animation-delay: 1.8s; }
+    @keyframes zzz-float {
+      0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+      30% { opacity: 0.95; }
+      80% { opacity: 0.8; }
+      100% { opacity: 0; transform: translate(10px, -20px) scale(1.3); }
     }
     @media (max-width: 900px) {
       .span-8, .span-7, .span-6, .span-5 { grid-column: span 12; }
@@ -587,18 +633,40 @@
   </style>
 </head>
 <body>
+  <div class="pixel-cat-container">
+    <div class="pixel-cat" id="pixel-cat" aria-hidden="true" title="Meow!">🐈</div>
+  </div>
   <div class="app-shell">
     <main>
-      <div class="pixel-cat-container">
-        <div class="pixel-cat" id="pixel-cat" aria-hidden="true" title="Meow!">🐈</div>
-      </div>
       <header class="topbar">
         <div class="topbar-main">
           <div><div class="eyebrow" id="eyebrow">YOUR STUDENT SPACE</div><h1 id="page-title">Dashboard</h1></div>
           <div class="top-actions">
             <span class="today-label" id="today-label"></span>
             <button class="button soft" type="button" data-action="extra-open">＋ Extra class</button>
-            <button class="button" type="button" data-action="report-open">✉ Report a bug</button>
+            <button class="button report-bug-btn" type="button" data-action="report-open">
+              <span>✉ Report a bug</span>
+              <span class="sleeping-cat-container" title="Shh... sleeping cat">
+                <svg class="sleeping-cat-svg" width="32" height="20" viewBox="0 0 32 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M 4 12 Q 16 6 26 12 Q 28 16 24 17 Q 15 18 6 17 Z" fill="#F59E0B" stroke="#D97706" stroke-width="1"/>
+                  <ellipse cx="8" cy="11" rx="5" ry="4" fill="#F59E0B" stroke="#D97706" stroke-width="1"/>
+                  <polygon points="4,8 7,3 9,8" fill="#D97706" />
+                  <polygon points="8,8 11,4 12,9" fill="#D97706" />
+                  <path d="M 6 12 Q 8 14 10 12" stroke="#451A03" stroke-width="1.2" stroke-linecap="round" fill="none" />
+                  <circle cx="8" cy="13" r="0.8" fill="#451A03"/>
+                  <ellipse cx="6" cy="17" rx="2.5" ry="1.5" fill="#FEF3C7" stroke="#D97706" stroke-width="0.8"/>
+                  <ellipse cx="11" cy="17" rx="2.5" ry="1.5" fill="#FEF3C7" stroke="#D97706" stroke-width="0.8"/>
+                  <ellipse cx="18" cy="17" rx="2.5" ry="1.5" fill="#FEF3C7" stroke="#D97706" stroke-width="0.8"/>
+                  <ellipse cx="23" cy="17" rx="2.5" ry="1.5" fill="#FEF3C7" stroke="#D97706" stroke-width="0.8"/>
+                  <path d="M 26 13 Q 30 10 28 7 Q 26 8 26.5 11" stroke="#D97706" stroke-width="2" stroke-linecap="round" fill="none" />
+                </svg>
+                <span class="zzz-container">
+                  <span class="zzz z1">z</span>
+                  <span class="zzz z2">z</span>
+                  <span class="zzz z3">Z</span>
+                </span>
+              </span>
+            </button>
             <button class="icon-button theme-toggle" type="button" data-action="theme-toggle" aria-label="Switch to dark theme" title="Switch to dark theme"><span aria-hidden="true">☾</span></button>
           </div>
         </div>
