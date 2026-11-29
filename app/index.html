@@ -842,7 +842,7 @@
         return date.getDay() === 0 || (date.getDay() === 6 && [1, 3].includes(Math.ceil(date.getDate() / 7)));
       };
       const humanDate = (key, options = { weekday: "long", day: "numeric", month: "long", year: "numeric" }) =>
-        dateFromKey(key).toLocaleDateString(undefined, options);
+        dateFromKey(key).toLocaleDateString("en-GB", options);
       const newData = () => ({
         version: 1,
         timetable: DAYS.map(() => Array(7).fill("")),
@@ -1231,7 +1231,7 @@
         }
         const weekdayHeaders = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => `<div class="calendar-weekday">${day}</div>`).join("");
         return `<section class="card calendar-card">
-          <div class="month-toolbar"><button class="icon-button" type="button" data-action="month-shift" data-shift="-1" aria-label="Previous month">‹</button><div class="month-title">${calendarMonth.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</div><button class="icon-button" type="button" data-action="month-shift" data-shift="1" aria-label="Next month">›</button></div>
+          <div class="month-toolbar"><button class="icon-button" type="button" data-action="month-shift" data-shift="-1" aria-label="Previous month">‹</button><div class="month-title">${calendarMonth.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</div><button class="icon-button" type="button" data-action="month-shift" data-shift="1" aria-label="Next month">›</button></div>
           <div class="calendar-grid">${weekdayHeaders}${cells.join("")}</div>
           <div class="legend"><span><i class="legend-dot"></i> Classes scheduled</span><span><i class="legend-dot holiday-dot"></i> Weekly holiday</span><span>🔥 Full attendance</span></div>
           <div class="calendar-selection"><div class="card-head"><div><h2>${esc(humanDate(selectedDate))}</h2><p class="card-subtitle">${isHoliday(selectedDate) ? "Weekly holiday" : `${getClasses(selectedDate).length} class${getClasses(selectedDate).length === 1 ? "" : "es"} scheduled`}</p></div><a class="button small soft" href="#attendance">Attendance</a></div>
