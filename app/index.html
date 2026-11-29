@@ -519,6 +519,9 @@
     .chat-msg { max-width: 85%; padding: 10px 14px; border-radius: 12px; font-size: 12px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; }
     .chat-msg.bot { background: var(--surface-muted); align-self: flex-start; border-bottom-left-radius: 2px; }
     .chat-msg.user { background: var(--brand-soft); color: var(--brand); align-self: flex-end; border-bottom-right-radius: 2px; }
+    .chat-img-preview-bar[hidden] {
+      display: none !important;
+    }
     .chat-img-preview-bar {
       display: flex;
       flex-direction: column;
@@ -1931,7 +1934,10 @@
           const base64 = imagePreviewDataUrl.split(',')[1];
           imagePart = { inlineData: { data: base64, mimeType: file.type } };
           imgInput.value = "";
-          $("#chat-img-preview-bar").hidden = true;
+          const previewBar = $("#chat-img-preview-bar");
+          if (previewBar) previewBar.hidden = true;
+          const imgPreview = $("#chat-img-preview");
+          if (imgPreview) imgPreview.src = "";
           appendChat("user", text, null, imagePreviewDataUrl);
         } else {
           appendChat("user", text);
@@ -2159,6 +2165,7 @@
 
       const imgInput = $("#chat-image-input");
       if (imgInput) {
+        imgInput.value = "";
         imgInput.addEventListener("change", (e) => {
           const file = e.target.files?.[0];
           const previewBar = $("#chat-img-preview-bar");
@@ -2168,8 +2175,10 @@
           }
           const reader = new FileReader();
           reader.onload = (ev) => {
-            $("#chat-img-preview").src = ev.target.result;
-            $("#chat-img-name").textContent = file.name;
+            const imgPreview = $("#chat-img-preview");
+            if (imgPreview) imgPreview.src = ev.target.result;
+            const imgName = $("#chat-img-name");
+            if (imgName) imgName.textContent = file.name;
             if (previewBar) previewBar.hidden = false;
           };
           reader.readAsDataURL(file);
@@ -2182,6 +2191,8 @@
           if (imgInput) imgInput.value = "";
           const previewBar = $("#chat-img-preview-bar");
           if (previewBar) previewBar.hidden = true;
+          const imgPreview = $("#chat-img-preview");
+          if (imgPreview) imgPreview.src = "";
         });
       }
     })();
