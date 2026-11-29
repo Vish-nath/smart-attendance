@@ -323,6 +323,46 @@
     .subject-advice { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
     .date-toolbar, .month-toolbar, .day-tabs { display: flex; align-items: center; gap: 8px; }
     .date-toolbar { justify-content: space-between; margin-bottom: 15px; }
+    .custom-date-wrapper {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 39px;
+      min-width: 145px;
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .custom-date-wrapper:focus-within, .custom-date-wrapper:hover {
+      border-color: var(--brand);
+    }
+    .custom-date-input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      z-index: 2;
+    }
+    .custom-date-text {
+      font-variant-numeric: tabular-nums;
+      font-family: inherit;
+    }
+    .custom-date-icon {
+      font-size: 13px;
+      opacity: 0.7;
+      pointer-events: none;
+    }
     input[type="date"], input[type="text"], input[type="email"], textarea, select {
       min-height: 39px;
       width: 100%;
@@ -760,7 +800,14 @@
     <form class="dialog-content" id="extra-form">
       <h2 id="extra-title">Add an extra class</h2>
       <p>Choose a subject and one of the fixed class periods. Class timings cannot be changed.</p>
-      <div class="field"><label for="extra-date">Date</label><input id="extra-date" name="date" type="date" required></div>
+      <div class="field">
+        <label for="extra-date">Date</label>
+        <div class="custom-date-wrapper" style="width:100%">
+          <span class="custom-date-text" id="extra-date-text">29/11/2026</span>
+          <span class="custom-date-icon" aria-hidden="true">📅</span>
+          <input id="extra-date" name="date" class="custom-date-input" type="date" required>
+        </div>
+      </div>
       <div class="field"><label for="extra-slot">Class time</label><select id="extra-slot" name="slot" required></select></div>
       <div class="field"><label for="extra-subject">Subject name</label><input id="extra-subject" name="subject" type="text" maxlength="80" list="subject-options" placeholder="Enter the subject name" required><datalist id="subject-options"></datalist></div>
       <div class="dialog-actions"><button class="button" type="button" data-action="extra-close">Cancel</button><button class="button primary" type="submit">Save extra class</button></div>
@@ -843,6 +890,26 @@
       };
       const humanDate = (key, options = { weekday: "long", day: "numeric", month: "long", year: "numeric" }) =>
         dateFromKey(key).toLocaleDateString("en-GB", options);
+
+      function formatDDMMYYYY(key) {
+        if (!key) return "";
+        const parts = key.split("-");
+        if (parts.length !== 3) return key;
+        const [y, m, d] = parts;
+        return `${d.padStart(2, "0")}/${m.padStart(2, "0")}/${y}`;
+      }
+
+      function renderCustomDatePicker(id, value, dataChange = "", extraAttrs = "", name = "") {
+        const formatted = formatDDMMYYYY(value);
+        const nameAttr = name ? `name="${name}"` : "";
+        const changeAttr = dataChange ? `data-change="${dataChange}"` : "";
+        const idAttr = id ? `id="${id}"` : "";
+        return `<div class="custom-date-wrapper">
+          <span class="custom-date-text">${formatted}</span>
+          <span class="custom-date-icon" aria-hidden="true">📅</span>
+          <input ${idAttr} ${nameAttr} class="custom-date-input" type="date" value="${value}" ${changeAttr} ${extraAttrs}>
+        </div>`;
+      }
       const newData = () => ({
         version: 1,
         timetable: DAYS.map(() => Array(7).fill("")),
@@ -1159,7 +1226,7 @@
         const holiday = isHoliday(selectedDate);
         const wholeDayStatus = data.dayOverrides?.[selectedDate] || "";
         return `${pageIntro("Mark each class as present, absent or cancelled. Cancelled classes are excluded from your attendance calculation.")}
-          <div class="date-toolbar"><div><h2>${esc(humanDate(selectedDate))}</h2><p class="card-subtitle">${holiday ? "Holiday · no regular classes" : "Daily class record"}</p></div><input class="date-input" type="date" value="${selectedDate}" data-change="attendance-date" aria-label="Choose attendance date"></div>
+          <div class="date-toolbar"><div><h2>${esc(humanDate(selectedDate))}</h2><p class="card-subtitle">${holiday ? "Holiday · no regular classes" : "Daily class record"}</p></div>${renderCustomDatePicker("attendance-date-picker", selectedDate, "attendance-date", 'aria-label="Choose attendance date"')}</div>
           <section class="card"><div class="card-head"><div><h2>Classes for this date</h2><p class="card-subtitle">Timings are fixed; only subject names can be changed.</p></div><button class="button small soft" type="button" data-action="extra-open" data-date="${selectedDate}">＋ Extra class</button></div>
             ${classes.length ? `<div class="class-actions" style="justify-content:flex-start;margin-bottom:14px"><button class="button small danger" type="button" data-action="whole-day" data-status="absent" data-date="${selectedDate}">Mark whole day absent</button><button class="button small" type="button" data-action="whole-day" data-status="cancelled" data-date="${selectedDate}">Cancel whole day</button>${wholeDayStatus ? `<button class="button small soft" type="button" data-action="whole-day" data-status="clear" data-date="${selectedDate}">Undo whole-day action</button>` : ""}</div>` : ""}
             ${classes.length ? `<div class="class-list">${classes.map((item) => classRow(item, selectedDate)).join("")}</div>` : emptyState(holiday ? "It's a holiday" : "No classes scheduled", holiday ? "Sundays and the 1st and 3rd Saturdays are holidays." : "Choose another date or add an extra class for this date.")}</section>
@@ -1188,13 +1255,13 @@
             <div class="break-note"><span aria-hidden="true">☕</span><span>Tea break 10:45–11:05 · Lunch 13:00–14:00</span></div>
           </section>
           <section class="card" style="margin-top:16px"><div class="card-head"><div><h2>One-time classes</h2><p class="card-subtitle">Extra classes for a specific date; the weekly timetable stays unchanged.</p></div><button class="button small soft" type="button" data-action="extra-open" data-date="${selectedDate}">＋ Add extra</button></div>
-            <div class="date-toolbar"><label for="timetable-extra-date" class="sr-only">Choose date for one-time classes</label><input id="timetable-extra-date" class="date-input" type="date" value="${selectedDate}" data-change="timetable-date" aria-label="Choose date for one-time classes"><span class="card-subtitle">${esc(humanDate(selectedDate))}${isHoliday(selectedDate) ? " · Holiday" : ""}</span></div>
+            <div class="date-toolbar"><label for="timetable-extra-date" class="sr-only">Choose date for one-time classes</label>${renderCustomDatePicker("timetable-extra-date", selectedDate, "timetable-date", 'aria-label="Choose date for one-time classes"')}<span class="card-subtitle">${esc(humanDate(selectedDate))}${isHoliday(selectedDate) ? " · Holiday" : ""}</span></div>
             ${(data.extras[selectedDate] || []).length ? `<div class="class-list">${getClasses(selectedDate).filter((item) => item.extra).map((item) => classRow(item, selectedDate, "timetable")).join("")}</div>` : emptyState("No extra classes on this date", "Add one using an available fixed period.")}</section>
           <section class="card" style="margin-top:16px"><div class="card-head"><div><h2>Multiple holidays</h2><p class="card-subtitle">Mark a date range as holidays.</p></div></div>
             <form id="holiday-range-form" style="display:grid;gap:12px">
               <div style="display:flex;gap:12px;align-items:flex-end">
-                <div class="field" style="flex:1;margin:0"><label for="holiday-start">Start date</label><input id="holiday-start" name="start" type="date" required></div>
-                <div class="field" style="flex:1;margin:0"><label for="holiday-end">End date</label><input id="holiday-end" name="end" type="date" required></div>
+                <div class="field" style="flex:1;margin:0"><label for="holiday-start">Start date</label>${renderCustomDatePicker("holiday-start", todayKey(), "", "required", "start")}</div>
+                <div class="field" style="flex:1;margin:0"><label for="holiday-end">End date</label>${renderCustomDatePicker("holiday-end", todayKey(), "", "required", "end")}</div>
               </div>
               <div class="field" style="margin:0"><label for="holiday-status">Class status</label><select id="holiday-status" name="status" required><option value="cancelled">Classes cancelled (do not count)</option><option value="absent">Classes held (mark absent)</option></select></div>
               <div class="timetable-save-row" style="margin-top:4px"><button class="button primary" type="submit">Apply to date range</button></div>
@@ -1453,6 +1520,8 @@
         const dialog = $("#extra-dialog");
         const dateInput = $("#extra-date");
         dateInput.value = date;
+        const textSpan = $("#extra-date-text");
+        if (textSpan) textSpan.textContent = formatDDMMYYYY(date);
         const hasSlot = extraSlots(date, preferredSlot);
         if (!hasSlot) {
           showToast("There are no free fixed periods on this date. Cancel a class first or choose another date.", true);
@@ -1862,7 +1931,21 @@
         const button = event.target.closest("[data-action]");
         if (button) handleAction(button);
       });
+      document.addEventListener("input", (event) => {
+        if (event.target.classList.contains("custom-date-input")) {
+          const textSpan = event.target.parentElement.querySelector(".custom-date-text");
+          if (textSpan && event.target.value) {
+            textSpan.textContent = formatDDMMYYYY(event.target.value);
+          }
+        }
+      });
       document.addEventListener("change", (event) => {
+        if (event.target.classList.contains("custom-date-input")) {
+          const textSpan = event.target.parentElement.querySelector(".custom-date-text");
+          if (textSpan && event.target.value) {
+            textSpan.textContent = formatDDMMYYYY(event.target.value);
+          }
+        }
         if (event.target.id === "copy-target") {
           const button = $('[data-action="copy-timetable"]');
           if (button) button.dataset.target = event.target.value;
