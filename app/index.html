@@ -1932,7 +1932,8 @@
             reader.readAsDataURL(file);
           });
           const base64 = imagePreviewDataUrl.split(',')[1];
-          imagePart = { inlineData: { data: base64, mimeType: file.type } };
+          const mimeType = file.type || "image/jpeg";
+          imagePart = { inlineData: { mimeType: mimeType, data: base64 } };
           imgInput.value = "";
           const previewBar = $("#chat-img-preview-bar");
           if (previewBar) previewBar.hidden = true;
@@ -1968,9 +1969,11 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               system_instruction: {
-                parts: {
-                  text: "You are a timetable assistant. Update the provided timetable JSON according to the user request. Respond ONLY with a valid JSON object containing 'message' (explaining what changed) and 'timetable' (the updated 6x7 array of strings). If no changes are needed, omit 'timetable'."
-                }
+                parts: [
+                  {
+                    text: "You are a timetable assistant. Update the provided timetable JSON according to the user request. Respond ONLY with a valid JSON object containing 'message' (explaining what changed) and 'timetable' (the updated 6x7 array of strings). If no changes are needed, omit 'timetable'."
+                  }
+                ]
               },
               contents: chatHistory,
               generationConfig: {
@@ -1992,7 +1995,12 @@
 
           typing.remove();
 
-          if (!response.ok) throw new Error("API Error");
+          if (!response.ok) {
+            const errData = await response.json().catch(() => ({}));
+            console.error("Gemini API Error details:", response.status, errData);
+            throw new Error(errData?.error?.message || `API Error ${response.status}`);
+          }
+
           const resData = await response.json();
           const replyText = resData.candidates[0].content.parts[0].text;
           const replyObj = JSON.parse(replyText);
@@ -2008,6 +2016,9 @@
 
         } catch (err) {
           typing.remove();
+          appendChat("bot", `Sorry, I encountered an error (${err.message}). Please try again.`);
+          chatHistory.pop();
+        }
           appendChat("bot", "Sorry, I encountered an error. Please try again.");
           // Remove the failed user turn from history so they can retry
           chatHistory.pop();
