@@ -519,6 +519,62 @@
     .chat-msg { max-width: 85%; padding: 10px 14px; border-radius: 12px; font-size: 12px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; }
     .chat-msg.bot { background: var(--surface-muted); align-self: flex-start; border-bottom-left-radius: 2px; }
     .chat-msg.user { background: var(--brand-soft); color: var(--brand); align-self: flex-end; border-bottom-right-radius: 2px; }
+    .chat-img-preview-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      background: var(--surface-muted);
+      border-top: 1px solid var(--line);
+    }
+    .chat-img-preview-thumb {
+      position: relative;
+      width: 42px;
+      height: 42px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    .chat-img-preview-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .chat-img-remove-btn {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.65);
+      color: #fff;
+      border: none;
+      font-size: 12px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .chat-img-preview-name {
+      font-size: 11px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+    .chat-msg img {
+      max-width: 100%;
+      max-height: 180px;
+      border-radius: 8px;
+      margin-top: 6px;
+      display: block;
+      object-fit: contain;
+      border: 1px solid var(--line);
+    }
     .chat-input-area { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); background: var(--surface); align-items: center; }
     .chat-input-area input[type="text"] { flex: 1; min-width: 0; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line); }
     .chat-input-area button { border-radius: 18px; min-height: 36px; padding: 0 16px; flex-shrink: 0; }
@@ -672,6 +728,13 @@
     </div>
     <div id="chat-messages" class="chat-messages">
       <div class="chat-msg bot">Hi! I can help you update your timetable. Tell me your changes or upload a timetable image.</div>
+    </div>
+    <div id="chat-img-preview-bar" class="chat-img-preview-bar" hidden>
+      <div class="chat-img-preview-thumb">
+        <img id="chat-img-preview" src="" alt="Timetable preview">
+        <button type="button" id="chat-img-remove" class="chat-img-remove-btn" title="Remove image">&times;</button>
+      </div>
+      <span class="chat-img-preview-name" id="chat-img-name">image.png</span>
     </div>
     <form id="chat-form" class="chat-input-area">
       <label class="icon-button" style="cursor:pointer; border-radius:18px; min-height:36px; padding:0 10px; margin:0;" title="Upload timetable image">
@@ -1811,11 +1874,23 @@
         saveButton.classList.toggle("save-pending", dirty);
         saveButton.classList.toggle("save-idle", !dirty);
       });
-      function appendChat(role, text, proposedTimetable = null) {
+      function appendChat(role, text, proposedTimetable = null, imageUrl = null) {
         const container = $("#chat-messages");
         const msg = document.createElement("div");
         msg.className = `chat-msg ${role}`;
-        msg.textContent = text;
+
+        if (text) {
+          const textDiv = document.createElement("div");
+          textDiv.textContent = text;
+          msg.appendChild(textDiv);
+        }
+
+        if (imageUrl) {
+          const img = document.createElement("img");
+          img.src = imageUrl;
+          img.alt = "Attached timetable image";
+          msg.appendChild(img);
+        }
 
         if (proposedTimetable) {
           const proposalDiv = document.createElement("div");
@@ -1838,16 +1913,19 @@
         input.value = "";
 
         let imagePart = null;
+        let imagePreviewDataUrl = null;
         if (hasImage) {
           const file = imgInput.files[0];
-          const base64 = await new Promise((resolve) => {
+          imagePreviewDataUrl = await new Promise((resolve) => {
             const reader = new FileReader();
-            reader.onload = ev => resolve(ev.target.result.split(',')[1]);
+            reader.onload = ev => resolve(ev.target.result);
             reader.readAsDataURL(file);
           });
+          const base64 = imagePreviewDataUrl.split(',')[1];
           imagePart = { inlineData: { data: base64, mimeType: file.type } };
           imgInput.value = "";
-          appendChat("user", text ? text + "\n[Image attached]" : "[Image attached]");
+          $("#chat-img-preview-bar").hidden = true;
+          appendChat("user", text, null, imagePreviewDataUrl);
         } else {
           appendChat("user", text);
         }
@@ -2070,6 +2148,34 @@
       const chatFabBtn = $("#chat-fab");
       if (chatContainer && chatFabBtn) {
         makeDraggable(chatContainer, chatFabBtn);
+      }
+
+      const imgInput = $("#chat-image-input");
+      if (imgInput) {
+        imgInput.addEventListener("change", (e) => {
+          const file = e.target.files?.[0];
+          const previewBar = $("#chat-img-preview-bar");
+          if (!file) {
+            if (previewBar) previewBar.hidden = true;
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            $("#chat-img-preview").src = ev.target.result;
+            $("#chat-img-name").textContent = file.name;
+            if (previewBar) previewBar.hidden = false;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      const imgRemoveBtn = $("#chat-img-remove");
+      if (imgRemoveBtn) {
+        imgRemoveBtn.addEventListener("click", () => {
+          if (imgInput) imgInput.value = "";
+          const previewBar = $("#chat-img-preview-bar");
+          if (previewBar) previewBar.hidden = true;
+        });
       }
     })();
   </script>
