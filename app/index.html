@@ -515,40 +515,6 @@
     .chat-proposal { margin-top: 8px; padding: 10px; background: var(--surface); border-radius: 8px; border: 1px solid var(--brand); color: var(--ink); }
     .chat-proposal .button { margin-top: 8px; width: 100%; }
     .chat-typing { font-style: italic; color: var(--muted); font-size: 11px; align-self: flex-start; margin-left: 4px; }
-    /* Top Screen Running Cat */
-    .pixel-cat-container {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 30px;
-      z-index: 9998;
-      pointer-events: none;
-      overflow: hidden;
-    }
-    .pixel-cat {
-      position: absolute;
-      top: 2px;
-      left: -40px;
-      font-size: 24px;
-      cursor: pointer;
-      user-select: none;
-      pointer-events: auto;
-      will-change: left, transform;
-      animation: cat-run 12s linear infinite alternate;
-      transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    .pixel-cat.jumping {
-      transform: translateY(-20px) !important;
-    }
-    @keyframes cat-run {
-      0% { left: -40px; transform: scaleX(1); }
-      49.9% { left: calc(100vw + 40px); transform: scaleX(1); }
-      50% { left: calc(100vw + 40px); transform: scaleX(-1); }
-      99.9% { left: -40px; transform: scaleX(-1); }
-      100% { left: -40px; transform: scaleX(1); }
-    }
-
     /* Sleeping Cat on Report Bug Button */
     .report-bug-btn {
       position: relative;
@@ -633,9 +599,6 @@
   </style>
 </head>
 <body>
-  <div class="pixel-cat-container">
-    <div class="pixel-cat" id="pixel-cat" aria-hidden="true" title="Meow!">🐈</div>
-  </div>
   <div class="app-shell">
     <main>
       <header class="topbar">
@@ -1975,13 +1938,6 @@
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) checkReminders();
       });
-      const cat = document.getElementById("pixel-cat");
-      if (cat) {
-        cat.addEventListener("click", () => {
-          cat.classList.add("jumping");
-          setTimeout(() => cat.classList.remove("jumping"), 500);
-        });
-      }
 
       data = loadData();
       loadTheme();
