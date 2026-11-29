@@ -596,11 +596,14 @@
       .chat-window { bottom: calc(140px + env(safe-area-inset-bottom, 0)); right: 12px; width: calc(100vw - 24px); }
     }
     @media (hover: none), (pointer: coarse) {
+      *, *::before, *::after {
+        transition: none !important;
+      }
       .sidebar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
       .page.active { animation: none; will-change: auto; transform: none; }
       .card, .button, .icon-button, .nav-link, .alert-card, .calendar-day, .day-tab {
         transform: none;
-        transition: none;
+        transition: none !important;
       }
       .card { box-shadow: 0 2px 8px rgb(34 45 77 / 5%); }
       .card:hover { transform: none; box-shadow: 0 2px 8px rgb(34 45 77 / 5%); }
@@ -805,7 +808,10 @@
       }
 
       function setTheme(theme) {
-        document.documentElement.classList.add("theme-switching");
+        const isTouch = window.matchMedia("(hover: none), (pointer: coarse)").matches;
+        if (!isTouch) {
+          document.documentElement.classList.add("theme-switching");
+        }
         document.documentElement.dataset.theme = theme;
         updateThemeButton();
         try {
@@ -813,9 +819,11 @@
         } catch (error) {
           showToast(`Could not save your theme preference: ${error.message}`, true);
         }
-        setTimeout(() => {
-          document.documentElement.classList.remove("theme-switching");
-        }, 220);
+        if (!isTouch) {
+          setTimeout(() => {
+            document.documentElement.classList.remove("theme-switching");
+          }, 220);
+        }
       }
 
       function loadTheme() {
@@ -1962,21 +1970,30 @@
         let startX = 0, startY = 0;
         let initialLeft = 0, initialTop = 0;
         let dragDistance = 0;
+        const POS_KEY = "classmate.chat-fab-pos.v1";
 
-        function getPointerPos(e) {
-          if (e.touches && e.touches.length > 0) {
-            return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        try {
+          const saved = localStorage.getItem(POS_KEY);
+          if (saved) {
+            const { left, top } = JSON.parse(saved);
+            if (typeof left === "number" && typeof top === "number") {
+              const clampedLeft = Math.max(10, Math.min(window.innerWidth - 66, left));
+              const clampedTop = Math.max(10, Math.min(window.innerHeight - 66, top));
+              element.style.right = "auto";
+              element.style.bottom = "auto";
+              element.style.transform = "none";
+              element.style.left = clampedLeft + "px";
+              element.style.top = clampedTop + "px";
+            }
           }
-          return { x: e.clientX, y: e.clientY };
-        }
+        } catch (err) {}
 
         function onPointerDown(e) {
-          if (e.type === "mousedown" && e.button !== 0) return;
+          if (e.pointerType === "mouse" && e.button !== 0) return;
           isDragging = false;
           dragDistance = 0;
-          const pos = getPointerPos(e);
-          startX = pos.x;
-          startY = pos.y;
+          startX = e.clientX;
+          startY = e.clientY;
 
           const rect = element.getBoundingClientRect();
           initialLeft = rect.left;
@@ -1988,21 +2005,24 @@
           element.style.left = initialLeft + "px";
           element.style.top = initialTop + "px";
 
-          document.addEventListener("mousemove", onPointerMove);
-          document.addEventListener("mouseup", onPointerUp);
-          document.addEventListener("touchmove", onPointerMove, { passive: false });
-          document.addEventListener("touchend", onPointerUp);
+          try {
+            button.setPointerCapture(e.pointerId);
+          } catch (err) {}
+
+          button.addEventListener("pointermove", onPointerMove);
+          button.addEventListener("pointerup", onPointerUp);
+          button.addEventListener("pointercancel", onPointerUp);
         }
 
         function onPointerMove(e) {
-          const pos = getPointerPos(e);
-          const dx = pos.x - startX;
-          const dy = pos.y - startY;
+          const dx = e.clientX - startX;
+          const dy = e.clientY - startY;
           dragDistance = Math.hypot(dx, dy);
 
-          if (dragDistance > 5) {
+          if (dragDistance > 6) {
             isDragging = true;
             if (e.cancelable) e.preventDefault();
+
             const newLeft = Math.max(10, Math.min(window.innerWidth - element.offsetWidth - 10, initialLeft + dx));
             const newTop = Math.max(10, Math.min(window.innerHeight - element.offsetHeight - 10, initialTop + dy));
 
@@ -2011,20 +2031,30 @@
           }
         }
 
-        function onPointerUp() {
-          document.removeEventListener("mousemove", onPointerMove);
-          document.removeEventListener("mouseup", onPointerUp);
-          document.removeEventListener("touchmove", onPointerMove);
-          document.removeEventListener("touchend", onPointerUp);
+        function onPointerUp(e) {
+          try {
+            button.releasePointerCapture(e.pointerId);
+          } catch (err) {}
+
+          button.removeEventListener("pointermove", onPointerMove);
+          button.removeEventListener("pointerup", onPointerUp);
+          button.removeEventListener("pointercancel", onPointerUp);
+
+          if (isDragging) {
+            try {
+              const rect = element.getBoundingClientRect();
+              localStorage.setItem(POS_KEY, JSON.stringify({ left: rect.left, top: rect.top }));
+            } catch (err) {}
+          }
         }
 
-        button.addEventListener("mousedown", onPointerDown);
-        button.addEventListener("touchstart", onPointerDown, { passive: true });
+        button.addEventListener("pointerdown", onPointerDown);
 
         button.addEventListener("click", (e) => {
           if (isDragging) {
             e.stopImmediatePropagation();
             e.preventDefault();
+            isDragging = false;
           }
         }, true);
       }
