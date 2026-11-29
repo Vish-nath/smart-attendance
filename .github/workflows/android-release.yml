@@ -24,7 +24,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -34,6 +34,13 @@ jobs:
         with:
           channel: 'stable'
           cache: true
+
+      - name: Sync web app assets to mobile wrapper
+        run: |
+          mkdir -p mobile/assets/web/app mobile/assets/web/assets
+          cp -r app/* mobile/assets/web/app/
+          cp -r assets/* mobile/assets/web/assets/
+          cp service-worker.js mobile/assets/web/
 
       - name: Install dependencies
         run: flutter pub get
@@ -47,14 +54,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-apk
-          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          path: '**/app-release.apk'
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
           name: Release ${{ github.event.inputs.release_tag || github.ref_name }}
-          files: mobile/build/app/outputs/flutter-apk/app-release.apk
+          files: '**/app-release.apk'
           draft: false
           prerelease: false
         env:
