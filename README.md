@@ -4,11 +4,16 @@
   <p><strong>Your timetable, attendance tracking, and 85% target forecast — all in one offline-first place.</strong></p>
 
   <p>
+    <a href="https://smart-attendance-q8w3.onrender.com/"><img src="https://img.shields.io/badge/Live%20Demo-Render-46E3B7?style=for-the-badge&logo=render&logoColor=white" alt="Live Demo on Render"></a>
     <a href="https://github.com/Vish-nath/smart-attendance/actions/workflows/android-release.yml"><img src="https://img.shields.io/github/actions/workflow/status/Vish-nath/smart-attendance/android-release.yml?style=for-the-badge&logo=github&label=APK%20Build" alt="GitHub Build Status"></a>
     <img src="https://img.shields.io/badge/PWA-Ready-4A56D2?style=for-the-badge&logo=pwa&logoColor=white" alt="PWA Ready">
     <img src="https://img.shields.io/badge/Gemini%20AI-Multimodal-8E7CC3?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Gemini AI Multimodal">
     <img src="https://img.shields.io/badge/Flutter-Android-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter Android">
     <img src="https://img.shields.io/badge/Offline-First-18794E?style=for-the-badge&logo=sqlite&logoColor=white" alt="Offline First">
+  </p>
+
+  <p>
+    🚀 <strong><a href="https://smart-attendance-q8w3.onrender.com/">Try the Live Web App on Render →</a></strong>
   </p>
 
   <br />
@@ -19,6 +24,8 @@
 ## 🌟 Overview
 
 **Classmate** is a modern, privacy-respecting, offline-first student planner designed to help you organize your weekly schedule, track daily class attendance, and automatically forecast your target **85% attendance goal**.
+
+👉 **Access the live web app directly at [smart-attendance-q8w3.onrender.com](https://smart-attendance-q8w3.onrender.com/)!**
 
 Upload a picture of your physical timetable to let **Gemini AI OCR** extract your schedule automatically, or configure it manually. All data is saved on your device in local browser storage—**no cloud sign-in required**.
 
@@ -40,9 +47,13 @@ Upload a picture of your physical timetable to let **Gemini AI OCR** extract you
 
 ---
 
-## 🚀 Getting Started
+## 🌐 Live Web App & Deployment
 
-### 🌐 Running the Web App Locally
+### 🚀 Try It Live
+You can launch the live web application on any device right now at:
+👉 **[https://smart-attendance-q8w3.onrender.com/](https://smart-attendance-q8w3.onrender.com/)**
+
+### 💻 Running Locally
 
 Run a local server from the repository root:
 
@@ -52,32 +63,6 @@ python -m http.server 8000
 ```
 
 Open **[http://localhost:8000/app/index.html](http://localhost:8000/app/index.html)** in your browser. Once loaded, the Service Worker caches the app shell for **full offline usage**.
-
----
-
-### ☁️ Hosting on Render
-
-Classmate can be deployed on [Render](https://render.com/) in seconds:
-
-<details>
-<summary><strong>Option 1: Deploy as a Static Site (Recommended for Web App)</strong></summary>
-
-1. Create a **New Static Site** on Render and connect this repository.
-2. Configure settings:
-   - **Build Command**: *(Leave empty)*
-   - **Publish Directory**: `.`
-3. Render will host your PWA globally on their free CDN.
-</details>
-
-<details>
-<summary><strong>Option 2: Deploy the Optional Flask Sync Backend</strong></summary>
-
-1. Create a **New Web Service** on Render and connect this repository.
-2. Configure settings:
-   - **Root Directory**: `backend`
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `gunicorn app:app`
-</details>
 
 ---
 
