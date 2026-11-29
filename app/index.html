@@ -464,10 +464,11 @@
       position: fixed;
       top: 50%;
       right: 20px;
-      z-index: 10;
+      z-index: 1000;
       transform: translateY(-50%);
       display: flex;
       align-items: center;
+      touch-action: none;
     }
     .chat-tooltip {
       position: absolute;
@@ -499,8 +500,23 @@
       0%, 100% { transform: translateX(0); }
       50% { transform: translateX(-5px); }
     }
-    .chat-fab { width: 56px; height: 56px; border-radius: 50%; background: var(--brand); color: #fff; border: none; font-size: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); cursor: pointer; display: grid; place-items: center; transition: transform 0.2s; }
-    .chat-fab:hover { transform: scale(1.05); }
+    .chat-fab {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--brand);
+      color: #fff;
+      border: none;
+      font-size: 24px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      cursor: grab;
+      display: grid;
+      place-items: center;
+      transition: transform 0.2s, background-color 0.2s;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .chat-fab:active { cursor: grabbing; }
     .chat-window { position: fixed; bottom: 85px; right: 20px; z-index: 10; width: 350px; max-width: calc(100vw - 40px); height: 500px; max-height: calc(100vh - 100px); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; }
     .chat-window[hidden] { display: none; }
     .chat-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface-muted); }
@@ -1939,12 +1955,90 @@
         if (!document.hidden) checkReminders();
       });
 
+      function makeDraggable(element, button) {
+        let isDragging = false;
+        let startX = 0, startY = 0;
+        let initialLeft = 0, initialTop = 0;
+        let dragDistance = 0;
+
+        function getPointerPos(e) {
+          if (e.touches && e.touches.length > 0) {
+            return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          }
+          return { x: e.clientX, y: e.clientY };
+        }
+
+        function onPointerDown(e) {
+          if (e.type === "mousedown" && e.button !== 0) return;
+          isDragging = false;
+          dragDistance = 0;
+          const pos = getPointerPos(e);
+          startX = pos.x;
+          startY = pos.y;
+
+          const rect = element.getBoundingClientRect();
+          initialLeft = rect.left;
+          initialTop = rect.top;
+
+          element.style.right = "auto";
+          element.style.bottom = "auto";
+          element.style.transform = "none";
+          element.style.left = initialLeft + "px";
+          element.style.top = initialTop + "px";
+
+          document.addEventListener("mousemove", onPointerMove);
+          document.addEventListener("mouseup", onPointerUp);
+          document.addEventListener("touchmove", onPointerMove, { passive: false });
+          document.addEventListener("touchend", onPointerUp);
+        }
+
+        function onPointerMove(e) {
+          const pos = getPointerPos(e);
+          const dx = pos.x - startX;
+          const dy = pos.y - startY;
+          dragDistance = Math.hypot(dx, dy);
+
+          if (dragDistance > 5) {
+            isDragging = true;
+            if (e.cancelable) e.preventDefault();
+            const newLeft = Math.max(10, Math.min(window.innerWidth - element.offsetWidth - 10, initialLeft + dx));
+            const newTop = Math.max(10, Math.min(window.innerHeight - element.offsetHeight - 10, initialTop + dy));
+
+            element.style.left = newLeft + "px";
+            element.style.top = newTop + "px";
+          }
+        }
+
+        function onPointerUp() {
+          document.removeEventListener("mousemove", onPointerMove);
+          document.removeEventListener("mouseup", onPointerUp);
+          document.removeEventListener("touchmove", onPointerMove);
+          document.removeEventListener("touchend", onPointerUp);
+        }
+
+        button.addEventListener("mousedown", onPointerDown);
+        button.addEventListener("touchstart", onPointerDown, { passive: true });
+
+        button.addEventListener("click", (e) => {
+          if (isDragging) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
+        }, true);
+      }
+
       data = loadData();
       loadTheme();
       render();
       registerServiceWorker();
       checkReminders(false);
       window.setInterval(() => checkReminders(), 30 * 1000);
+
+      const chatContainer = $(".chat-fab-container");
+      const chatFabBtn = $("#chat-fab");
+      if (chatContainer && chatFabBtn) {
+        makeDraggable(chatContainer, chatFabBtn);
+      }
     })();
   </script>
 </body>
