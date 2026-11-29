@@ -521,59 +521,66 @@
     .chat-msg.user { background: var(--brand-soft); color: var(--brand); align-self: flex-end; border-bottom-right-radius: 2px; }
     .chat-img-preview-bar {
       display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 12px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      padding: 10px 12px;
       background: var(--surface-muted);
       border-top: 1px solid var(--line);
     }
     .chat-img-preview-thumb {
       position: relative;
-      width: 42px;
-      height: 42px;
-      border-radius: 8px;
+      width: 130px;
+      height: 130px;
+      border-radius: 10px;
       overflow: hidden;
       border: 1px solid var(--line);
+      background: var(--surface);
       flex-shrink: 0;
+      box-shadow: var(--shadow);
     }
     .chat-img-preview-thumb img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
     }
     .chat-img-remove-btn {
       position: absolute;
-      top: 2px;
-      right: 2px;
-      width: 18px;
-      height: 18px;
+      top: 4px;
+      right: 4px;
+      width: 22px;
+      height: 22px;
       border-radius: 50%;
-      background: rgba(0,0,0,0.65);
+      background: rgba(0, 0, 0, 0.75);
       color: #fff;
       border: none;
-      font-size: 12px;
+      font-size: 14px;
+      font-weight: bold;
       line-height: 1;
       display: grid;
       place-items: center;
       cursor: pointer;
       padding: 0;
+      z-index: 2;
     }
     .chat-img-preview-name {
       font-size: 11px;
+      font-weight: 600;
       color: var(--muted);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      flex: 1;
+      max-width: 100%;
     }
     .chat-msg img {
-      max-width: 100%;
-      max-height: 180px;
-      border-radius: 8px;
-      margin-top: 6px;
+      width: 100%;
+      max-height: 280px;
+      border-radius: 10px;
+      margin-top: 8px;
       display: block;
       object-fit: contain;
       border: 1px solid var(--line);
+      background: var(--surface);
     }
     .chat-input-area { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); background: var(--surface); align-items: center; }
     .chat-input-area input[type="text"] { flex: 1; min-width: 0; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line); }
