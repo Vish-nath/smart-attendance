@@ -147,19 +147,7 @@
       animation: mesh-drift 35s ease-in-out infinite;
       transition: opacity 0.2s ease;
     }
-    body::after {
-      content: "";
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      border: 4px solid var(--brand);
-      z-index: 9999;
-      animation: border-glow 8s infinite alternate;
-    }
-    @keyframes border-glow {
-      0%, 100% { border-color: var(--brand); }
-      50% { border-color: var(--green); }
-    }
+
     .button, .icon-button, .nav-link, .alert-card, .calendar-day, .day-tab {
       transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .2s cubic-bezier(0.2, 0.8, 0.4, 1);
       transform: translateZ(0);
