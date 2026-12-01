@@ -755,6 +755,7 @@
                 </span>
               </span>
             </button>
+            <button class="icon-button" type="button" data-action="enable-notifications" aria-label="Enable notifications" title="Enable notification bar alerts">🔔</button>
             <button class="icon-button theme-toggle" type="button" data-action="theme-toggle" aria-label="Switch to dark theme" title="Switch to dark theme"><span aria-hidden="true">☾</span></button>
           </div>
         </div>
@@ -1759,26 +1760,62 @@
             }
           }
         });
+
+        const risks = subjectStats().filter((item) => item.percent !== null && item.percent < REMINDER_THRESHOLD);
+        risks.forEach((risk) => {
+          const riskKey = `risk:${todayKey()}:${risk.subject}`;
+          if (!data.notified[riskKey]) {
+            const riskItem = {
+              id: riskKey,
+              subject: risk.subject,
+              slot: 0,
+              attendanceWarning: risk.percent,
+              extra: false
+            };
+            triggerNativeNotification(riskItem, "warning");
+          }
+        });
+
         if (shouldRender) render();
       }
 
-      window.classmateSetNotificationPermission = (granted) => {
-    data.nativeNotificationGranted = granted;
-    saveData();
-    render();
-    if (granted) {
-      showToast("Class notifications enabled.");
-      checkReminders();
-    } else {
-      showToast("Notification permission was not granted. In-app reminders remain available.");
-    }
-  };
+      function sendWelcomeNotification() {
+        const title = "Classmate Reminders Enabled 🔔";
+        const body = "You will now receive class reminders and attendance shortage alerts directly in your notification bar.";
+        if (window.ClassmateNative) {
+          window.ClassmateNative.postMessage(JSON.stringify({ action: "notify", title, body }));
+        } else if ("Notification" in window && Notification.permission === "granted") {
+          const options = {
+            body,
+            icon: "../assets/icon-192.png",
+            tag: "welcome-notif"
+          };
+          if (serviceWorkerRegistration) {
+            serviceWorkerRegistration.showNotification(title, options).catch(() => {});
+          } else {
+            try { new Notification(title, options); } catch (e) {}
+          }
+        }
+      }
 
-  function requestNotifications() {
-    if (window.ClassmateNative) {
-      window.ClassmateNative.postMessage(JSON.stringify({ action: "request-notifications" }));
-      return;
-    }
+      window.classmateSetNotificationPermission = (granted) => {
+        data.nativeNotificationGranted = granted;
+        saveData();
+        render();
+        if (granted) {
+          showToast("Class notifications enabled.");
+          sendWelcomeNotification();
+          checkReminders();
+        } else {
+          showToast("Notification permission was not granted. In-app reminders remain available.");
+        }
+      };
+
+      function requestNotifications() {
+        if (window.ClassmateNative) {
+          window.ClassmateNative.postMessage(JSON.stringify({ action: "request-notifications" }));
+          return;
+        }
 
         if (!("Notification" in window)) {
           showToast("This browser does not support notifications. In-app reminders still work while the page is open.", true);
@@ -1788,6 +1825,7 @@
           render();
           if (permission === "granted") {
             showToast("Class notifications enabled.");
+            sendWelcomeNotification();
             checkReminders();
           } else {
             showToast("Notification permission was not granted. In-app reminders remain available.");
