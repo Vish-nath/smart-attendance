@@ -2266,10 +2266,59 @@
         }
       }
 
+      async function handleReportSubmit(form) {
+        const status = $("#report-status");
+        const submitBtn = $("#report-submit");
+        const formData = new FormData(form);
+
+        if (status) {
+          status.textContent = "Sending report...";
+          status.style.color = "var(--muted)";
+        }
+        if (submitBtn) submitBtn.disabled = true;
+
+        try {
+          const response = await fetch(form.action, {
+            method: form.method || "POST",
+            body: formData,
+            headers: {
+              'Accept': 'application/json'
+            }
+          });
+
+          if (response.ok) {
+            if (status) {
+              status.textContent = "Report sent! Thank you for your feedback.";
+              status.style.color = "var(--green)";
+            }
+            showToast("Bug report sent successfully!");
+            form.reset();
+            setTimeout(() => {
+              $("#report-dialog").close();
+              if (status) status.textContent = "";
+            }, 1800);
+          } else {
+            const errData = await response.json().catch(() => ({}));
+            throw new Error(errData?.errors?.[0]?.message || "Could not send report. Please try again.");
+          }
+        } catch (error) {
+          console.error("Report submit error:", error);
+          if (status) {
+            status.textContent = error.message || "Failed to send report.";
+            status.style.color = "var(--red)";
+          }
+          showToast(`Report error: ${error.message}`, true);
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      }
+
       document.addEventListener("submit", (event) => {
         event.preventDefault();
         if (event.target.id === "chat-form") {
           sendChatMessage(event);
+        } else if (event.target.id === "report-form") {
+          handleReportSubmit(event.target);
         } else if (event.target.id === "extra-form") {
           const formData = new FormData(event.target);
           const date = String(formData.get("date"));
