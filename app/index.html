@@ -1161,23 +1161,53 @@
         return heldClasses.length > 0 && heldClasses.every((item) => item.status === "present");
       }
 
+      function getCanonicalSubjectMap() {
+        const map = new Map();
+        const register = (raw) => {
+          if (!raw || typeof raw !== "string") return;
+          const clean = raw.trim();
+          if (!clean) return;
+          const key = clean.toLowerCase();
+          if (!map.has(key)) {
+            map.set(key, clean);
+          }
+        };
+        data.timetable.flat().forEach(register);
+        Object.values(data.extras).flat().forEach((item) => register(item?.subject));
+        Object.values(data.attendance).forEach((record) => register(record?.subject));
+        return map;
+      }
+
+      function canonicalSubjectName(raw) {
+        if (!raw || typeof raw !== "string") return "";
+        const clean = raw.trim();
+        if (!clean) return "";
+        const map = getCanonicalSubjectMap();
+        return map.get(clean.toLowerCase()) || clean;
+      }
+
       function allSubjects() {
-        const names = new Set();
-        data.timetable.flat().forEach((subject) => { if (subject.trim()) names.add(subject.trim()); });
-        Object.values(data.extras).flat().forEach((item) => { if (item.subject.trim()) names.add(item.subject.trim()); });
-        Object.values(data.attendance).forEach((record) => { if (record.subject.trim()) names.add(record.subject.trim()); });
-        return [...names].sort((a, b) => a.localeCompare(b));
+        const map = getCanonicalSubjectMap();
+        return [...map.values()].sort((a, b) => a.localeCompare(b));
       }
 
       function subjectStats() {
-        const stats = new Map(allSubjects().map((name) => [name, { subject: name, attended: 0, held: 0 }]));
+        const subjects = allSubjects();
+        const keyToNameMap = new Map(subjects.map((name) => [name.toLowerCase(), name]));
+        const stats = new Map(subjects.map((name) => [name.toLowerCase(), { subject: name, attended: 0, held: 0 }]));
+
         Object.values(data.attendance).forEach((record) => {
-          if (record.status !== "present" && record.status !== "absent") return;
-          if (!stats.has(record.subject)) stats.set(record.subject, { subject: record.subject, attended: 0, held: 0 });
-          const item = stats.get(record.subject);
+          if (!record || !record.subject || (record.status !== "present" && record.status !== "absent")) return;
+          const key = record.subject.trim().toLowerCase();
+          if (!stats.has(key)) {
+            const displayName = keyToNameMap.get(key) || record.subject.trim();
+            stats.set(key, { subject: displayName, attended: 0, held: 0 });
+          }
+          const item = stats.get(key);
           item.held += 1;
           if (record.status === "present") item.attended += 1;
         });
+
         return [...stats.values()].sort((a, b) => a.subject.localeCompare(b.subject)).map((item) => {
           const percent = item.held ? item.attended / item.held * 100 : null;
           const needed = percent !== null && percent < THRESHOLD
@@ -1502,7 +1532,8 @@
         playSound(status === "present" ? "present" : status === "absent" ? "absent" : "notify");
         if (data.dayOverrides?.[date]) { delete data.dayOverrides[date]; delete data.dayUndo?.[date]; }
         const wasFullAttendance = hasFullAttendance(date);
-        data.attendance[id] = { date, subject, slot, status, extra };
+        const cleanSubject = canonicalSubjectName(subject);
+        data.attendance[id] = { date, subject: cleanSubject, slot, status, extra };
         if (!saveData()) return;
         render();
         checkReminders(false);
@@ -1642,7 +1673,7 @@
       }
 
       function addExtra(date, slot, subject) {
-        const cleanSubject = subject.trim();
+        const cleanSubject = canonicalSubjectName(subject);
         if (!cleanSubject || cleanSubject.length > 80) {
           showToast("Enter a subject name of up to 80 characters.", true);
           return false;
@@ -1670,7 +1701,7 @@
       function saveTimetable() {
         if (!timetableDraft) return;
         const old = data.timetable;
-        data.timetable = timetableDraft.map((dayArr) => dayArr.map((subject) => subject.trim()));
+        data.timetable = timetableDraft.map((dayArr) => dayArr.map((subject) => canonicalSubjectName(subject)));
         if (!saveData()) {
           data.timetable = old;
           return;
