@@ -1529,7 +1529,8 @@
       }
 
       function setAttendance(id, date, subject, slot, status, extra = false) {
-        playSound(status === "present" ? "present" : status === "absent" ? "absent" : "notify");
+        if (status === "present") playSound("present");
+        else if (status === "absent") playSound("absent");
         if (data.dayOverrides?.[date]) { delete data.dayOverrides[date]; delete data.dayUndo?.[date]; }
         const wasFullAttendance = hasFullAttendance(date);
         const cleanSubject = canonicalSubjectName(subject);
@@ -1573,7 +1574,8 @@
         }
         if (!bulk) {
           if (!saveData()) { data = JSON.parse(before); return; }
-          playSound(status === "absent" ? "absent" : "notify");
+          if (status === "present") playSound("present");
+          else if (status === "absent") playSound("absent");
           render();
           showToast(status === "clear" ? "Whole-day action undone." : status === "absent" ? "All classes marked absent." : "All classes cancelled and excluded from attendance.");
         }
