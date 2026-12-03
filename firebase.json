@@ -1,0 +1,29 @@
+{
+  "firestore": {
+    "database": "(default)",
+    "location": "asia-south1",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "mobile/**",
+      "backend/**",
+      ".artifacts/**",
+      ".gradle/**",
+      "build/**",
+      "**/*.exe",
+      "**/*.bat",
+      "**/*.apk",
+      "**/*.aab",
+      "**/*.jar",
+      "**/*.sh",
+      "gradlew",
+      "gradlew.bat"
+    ]
+  }
+}
