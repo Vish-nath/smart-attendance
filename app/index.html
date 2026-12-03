@@ -148,6 +148,27 @@
       transition: opacity 0.2s ease;
     }
 
+    .user-profile-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px 4px 5px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: var(--surface);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 650;
+      color: var(--ink);
+      transition: border-color 0.2s;
+    }
+    .user-profile-badge:hover { border-color: var(--brand); }
+    .user-avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
     .button, .icon-button, .nav-link, .alert-card, .calendar-day, .day-tab {
       transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .2s cubic-bezier(0.2, 0.8, 0.4, 1);
       transform: translateZ(0);
@@ -725,6 +746,8 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAZckl1Yq_CtUhWhUHzzHr-vai8KiwR8-E",
@@ -739,7 +762,19 @@
 
     const app = initializeApp(firebaseConfig);
     const analytics = getAnalytics(app);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
     window.firebaseApp = app;
+    window.firebaseAuth = auth;
+    window.firebaseDb = db;
+    window.firebaseSignInWithGoogle = () => signInWithPopup(auth, new GoogleAuthProvider());
+    window.firebaseSignOut = () => signOut(auth);
+    window.firebaseOnAuthStateChanged = (cb) => onAuthStateChanged(auth, cb);
+    window.firebaseDoc = doc;
+    window.firebaseSetDoc = setDoc;
+    window.firebaseGetDoc = getDoc;
+    window.firebaseOnSnapshot = onSnapshot;
   </script>
 </head>
 <body>
@@ -750,6 +785,11 @@
           <div><div class="eyebrow" id="eyebrow">YOUR STUDENT SPACE</div><h1 id="page-title">Dashboard</h1></div>
           <div class="top-actions">
             <span class="today-label" id="today-label"></span>
+            <div id="google-auth-container">
+              <button class="button soft" type="button" data-action="google-signin" id="google-signin-btn">
+                <span>🔑</span> Google Sign-In
+              </button>
+            </div>
             <button class="button soft" type="button" data-action="extra-open">＋ Extra class</button>
             <button class="button report-bug-btn" type="button" data-action="report-open">
               <span>✉ Report a bug</span>
@@ -1126,6 +1166,7 @@
       function saveData() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          saveToCloudIfSignedIn();
           return true;
         } catch (error) {
           showToast(`Could not save your changes on this device: ${error.message}`, true);
@@ -2054,6 +2095,20 @@
             }
             showToast("Changes applied to timetable draft. Review and click 'Save timetable'.");
           }
+        } else if (action === "google-signin") {
+          if (window.firebaseSignInWithGoogle) {
+            window.firebaseSignInWithGoogle().catch((err) => {
+              showToast(`Google Sign-In failed: ${err.message}`, true);
+            });
+          } else {
+            showToast("Google Authentication is initializing. Please wait...", true);
+          }
+        } else if (action === "google-signout") {
+          if (window.firebaseSignOut) {
+            window.firebaseSignOut().then(() => {
+              showToast("Signed out of Google Account.");
+            });
+          }
         } else if (action === "export") {
           exportBackup();
         } else if (action === "import") {
@@ -2548,11 +2603,85 @@
         }, true);
       }
 
+      let currentUser = null;
+      let unsubscribeCloudSync = null;
+
+      function updateAuthUI(user) {
+        const container = $("#google-auth-container");
+        if (!container) return;
+        if (user) {
+          const avatar = user.photoURL || "../assets/icon-192.png";
+          const displayName = user.displayName || user.email || "Student";
+          const shortName = displayName.split(" ")[0];
+          container.innerHTML = `<div class="user-profile-badge" data-action="google-signout" title="Signed in as ${esc(displayName)} (${esc(user.email || "")}). Click to Sign Out.">
+            <img src="${esc(avatar)}" class="user-avatar" alt="${esc(displayName)}">
+            <span>${esc(shortName)}</span>
+          </div>`;
+        } else {
+          container.innerHTML = `<button class="button soft" type="button" data-action="google-signin" id="google-signin-btn">
+            <span>🔑</span> Google Sign-In
+          </button>`;
+        }
+      }
+
+      async function saveToCloudIfSignedIn() {
+        if (!currentUser || !window.firebaseSetDoc || !window.firebaseDb) return;
+        try {
+          const userDocRef = window.firebaseDoc(window.firebaseDb, "users", currentUser.uid);
+          await window.firebaseSetDoc(userDocRef, { ...data, updatedAt: Date.now() }, { merge: true });
+        } catch (err) {
+          console.error("Failed to sync to Firebase Cloud:", err);
+        }
+      }
+
+      function initFirebaseCloudSync() {
+        if (!window.firebaseOnAuthStateChanged) return;
+
+        window.firebaseOnAuthStateChanged(async (user) => {
+          currentUser = user;
+          updateAuthUI(user);
+
+          if (unsubscribeCloudSync) {
+            unsubscribeCloudSync();
+            unsubscribeCloudSync = null;
+          }
+
+          if (user) {
+            const userDocRef = window.firebaseDoc(window.firebaseDb, "users", user.uid);
+
+            try {
+              const snap = await window.firebaseGetDoc(userDocRef);
+              if (!snap.exists()) {
+                await window.firebaseSetDoc(userDocRef, { ...data, updatedAt: Date.now() }, { merge: true });
+                showToast(`Cloud storage initialized for ${user.displayName || user.email}!`);
+              }
+            } catch (err) {
+              console.error("Cloud fetch error:", err);
+            }
+
+            unsubscribeCloudSync = window.firebaseOnSnapshot(userDocRef, (docSnap) => {
+              if (docSnap.exists()) {
+                const cloudData = docSnap.data();
+                if (cloudData && typeof cloudData === "object") {
+                  const normalized = normalizeBackupData(cloudData);
+                  if (normalized && JSON.stringify(normalized) !== JSON.stringify(data)) {
+                    data = normalized;
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                    render();
+                  }
+                }
+              }
+            }, (err) => console.error("Firestore snapshot error:", err));
+          }
+        });
+      }
+
       data = loadData();
       loadTheme();
       render();
       registerServiceWorker();
       checkReminders(false);
+      initFirebaseCloudSync();
       window.setInterval(() => checkReminders(), 30 * 1000);
 
       const chatContainer = $(".chat-fab-container");
