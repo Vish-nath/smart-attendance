@@ -1582,11 +1582,16 @@
       let audioContext;
       let currentAudio = null;
       function playSound(kind) {
+        const file = kind === "notify" ? "notification" : kind;
         if (kind === "present" || kind === "absent" || kind === "notify") {
-          const file = kind === "notify" ? "notification" : kind;
-          if (currentAudio) currentAudio.pause();
-          currentAudio = new Audio(`../assets/${file}.mp3`);
-          currentAudio.play().catch(() => {});
+          try {
+            if (currentAudio) {
+              currentAudio.pause();
+              currentAudio.currentTime = 0;
+            }
+            currentAudio = new Audio(`../assets/${file}.mp3`);
+            currentAudio.play().catch(() => {});
+          } catch (e) {}
           return;
         }
         try {
@@ -1712,45 +1717,38 @@
       }
 
       function triggerNativeNotification(item, phase) {
-    playSound("notify");
-    if (window.ClassmateNative) {
-      const key = `${item.id}:${phase}`;
-      if (data.notified[key]) return;
-      data.notified[key] = Date.now();
-      if (!saveData()) return;
-      const title = item.attendanceWarning !== null
-        ? `Attendance alert · ${item.subject}`
-        : phase === "finished" ? "Class finished · update attendance" : phase === "now" ? "Your class is starting" : "Class starting soon";
-      const options = {
-        body: item.attendanceWarning !== null
-          ? `${item.attendanceWarning.toFixed(1)}% attendance (below ${REMINDER_THRESHOLD}%). Class ${periodLabel(item.slot)}.`
-          : `${item.subject} · ${periodLabel(item.slot)}`,
-      };
-      window.ClassmateNative.postMessage(JSON.stringify({
-        action: "notify",
-        title: title,
-        body: options.body,
-        id: item.id,
-        date: todayKey(),
-        slot: item.slot,
-        subject: item.subject,
-        extra: item.extra
-      }));
-      return;
-    }
-
-        if (!("Notification" in window) || Notification.permission !== "granted") return;
         const key = `${item.id}:${phase}`;
         if (data.notified[key]) return;
+
+        playSound("notify");
         data.notified[key] = Date.now();
         if (!saveData()) return;
+
         const title = item.attendanceWarning !== null
           ? `Attendance alert · ${item.subject}`
-          : phase === "finished" ? "Class finished · update attendance" : phase === "now" ? "Your class is starting" : "Class in 10 minutes";
+          : phase === "finished" ? "Class finished · update attendance" : phase === "now" ? "Your class is starting" : "Class starting soon";
+        const optionsBody = item.attendanceWarning !== null
+          ? `${item.attendanceWarning.toFixed(1)}% attendance (below ${REMINDER_THRESHOLD}%). Class ${periodLabel(item.slot)}.`
+          : `${item.subject} · ${periodLabel(item.slot)}`;
+
+        if (window.ClassmateNative) {
+          window.ClassmateNative.postMessage(JSON.stringify({
+            action: "notify",
+            title: title,
+            body: optionsBody,
+            id: item.id,
+            date: todayKey(),
+            slot: item.slot,
+            subject: item.subject,
+            extra: item.extra
+          }));
+          return;
+        }
+
+        if (!("Notification" in window) || Notification.permission !== "granted") return;
+
         const options = {
-          body: item.attendanceWarning !== null
-            ? `${item.attendanceWarning.toFixed(1)}% attendance (below ${REMINDER_THRESHOLD}%). Class ${periodLabel(item.slot)}.`
-            : `${item.subject} · ${periodLabel(item.slot)}`,
+          body: optionsBody,
           icon: "../assets/icon-192.png",
           tag: key,
           data: { id: item.id, date: todayKey(), slot: item.slot, subject: item.subject, phase },
