@@ -722,6 +722,25 @@
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
   </style>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAZckl1Yq_CtUhWhUHzzHr-vai8KiwR8-E",
+      authDomain: "smart-attendance-34968.firebaseapp.com",
+      databaseURL: "https://smart-attendance-34968-default-rtdb.firebaseio.com",
+      projectId: "smart-attendance-34968",
+      storageBucket: "smart-attendance-34968.firebasestorage.app",
+      messagingSenderId: "709733148678",
+      appId: "1:709733148678:web:e5d3b01b88f108383e3b87",
+      measurementId: "G-N8JYE54KMX"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
+    window.firebaseApp = app;
+  </script>
 </head>
 <body>
   <div class="app-shell">
