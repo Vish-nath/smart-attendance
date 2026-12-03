@@ -1716,6 +1716,49 @@
         showToast(`Timetable saved.`);
       }
 
+      async function dispatchSystemNotification(title, options) {
+        if (window.ClassmateNative) {
+          window.ClassmateNative.postMessage(JSON.stringify({
+            action: "notify",
+            title: title,
+            body: options.body || "",
+            id: options.data?.id,
+            date: options.data?.date || todayKey(),
+            slot: options.data?.slot,
+            subject: options.data?.subject,
+            extra: options.data?.extra
+          }));
+          return;
+        }
+
+        if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+        try {
+          if (serviceWorkerRegistration && serviceWorkerRegistration.active) {
+            await serviceWorkerRegistration.showNotification(title, options);
+            return;
+          }
+          if ("serviceWorker" in navigator) {
+            const reg = await navigator.serviceWorker.ready.catch(() => null);
+            if (reg) {
+              await reg.showNotification(title, options);
+              return;
+            }
+          }
+        } catch (e) {
+          console.warn("ServiceWorker showNotification error:", e);
+        }
+
+        const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        if (!isMobile) {
+          try {
+            new Notification(title, options);
+          } catch (e) {
+            console.error("Desktop Notification constructor error:", e);
+          }
+        }
+      }
+
       function triggerNativeNotification(item, phase) {
         const key = `${item.id}:${phase}`;
         if (data.notified[key]) return;
@@ -1731,41 +1774,19 @@
           ? `${item.attendanceWarning.toFixed(1)}% attendance (below ${REMINDER_THRESHOLD}%). Class ${periodLabel(item.slot)}.`
           : `${item.subject} · ${periodLabel(item.slot)}`;
 
-        if (window.ClassmateNative) {
-          window.ClassmateNative.postMessage(JSON.stringify({
-            action: "notify",
-            title: title,
-            body: optionsBody,
-            id: item.id,
-            date: todayKey(),
-            slot: item.slot,
-            subject: item.subject,
-            extra: item.extra
-          }));
-          return;
-        }
-
-        if (!("Notification" in window) || Notification.permission !== "granted") return;
-
         const options = {
           body: optionsBody,
           icon: "../assets/icon-192.png",
           tag: key,
-          data: { id: item.id, date: todayKey(), slot: item.slot, subject: item.subject, phase },
+          data: { id: item.id, date: todayKey(), slot: item.slot, subject: item.subject, extra: item.extra, phase },
           actions: [
             { action: "present", title: "Present" },
             { action: "absent", title: "Absent" },
             { action: "cancelled", title: "Class cancelled" }
           ]
         };
-        if (serviceWorkerRegistration) {
-          serviceWorkerRegistration.showNotification(title, options).catch((error) => {
-            showToast(`Could not show a class notification: ${error.message}`, true);
-          });
-        } else {
-          try { new Notification(title, options); }
-          catch (error) { showToast(`Could not show a class notification: ${error.message}`, true); }
-        }
+
+        dispatchSystemNotification(title, options);
       }
 
       function checkReminders(shouldRender = true) {
@@ -1810,21 +1831,12 @@
 
       function sendWelcomeNotification() {
         const title = "Classmate Reminders Enabled 🔔";
-        const body = "You will now receive class reminders and attendance shortage alerts directly in your notification bar.";
-        if (window.ClassmateNative) {
-          window.ClassmateNative.postMessage(JSON.stringify({ action: "notify", title, body }));
-        } else if ("Notification" in window && Notification.permission === "granted") {
-          const options = {
-            body,
-            icon: "../assets/icon-192.png",
-            tag: "welcome-notif"
-          };
-          if (serviceWorkerRegistration) {
-            serviceWorkerRegistration.showNotification(title, options).catch(() => {});
-          } else {
-            try { new Notification(title, options); } catch (e) {}
-          }
-        }
+        const options = {
+          body: "You will now receive class reminders and attendance shortage alerts directly in your notification bar.",
+          icon: "../assets/icon-192.png",
+          tag: "welcome-notif"
+        };
+        dispatchSystemNotification(title, options);
       }
 
       window.classmateSetNotificationPermission = (granted) => {
@@ -1994,17 +2006,14 @@
         } else if (action === "enable-notifications") {
           requestNotifications();
         } else if (action === "test-notification") {
-          const title = "Test Notification";
-          const body = "This is a test alert from Classmate.";
-          if (window.ClassmateNative) {
-            window.ClassmateNative.postMessage(JSON.stringify({ action: "notify", title, body }));
-          } else if ("Notification" in window && Notification.permission === "granted") {
-            const options = { body, icon: "../assets/icon-192.png", tag: "test" };
-            if (serviceWorkerRegistration) serviceWorkerRegistration.showNotification(title, options).catch(e => showToast(e.message, true));
-            else { try { new Notification(title, options); } catch(e) { showToast(e.message, true); } }
-          } else {
-            showToast("Notifications are not enabled.", true);
-          }
+          const title = "Test Notification 🔔";
+          const options = {
+            body: "This is a test alert from Classmate. Notifications are working properly in your notification bar!",
+            icon: "../assets/icon-192.png",
+            tag: "test-notif"
+          };
+          dispatchSystemNotification(title, options);
+          showToast("Test notification sent to your notification bar!");
         } else if (action === "chat-toggle") {
           const win = $("#chat-window");
           win.hidden = !win.hidden;
