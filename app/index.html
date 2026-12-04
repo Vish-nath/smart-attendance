@@ -791,8 +791,9 @@
         } else {
           if (window.showToast) window.showToast("Opening Google Sign-In...");
           const res = await signInWithPopup(auth, provider);
-          if (res && res.user && window.showToast) {
-            window.showToast(`Signed in as ${res.user.displayName || res.user.email}`);
+          if (res && res.user) {
+            if (window.showToast) window.showToast(`Signed in as ${res.user.displayName || res.user.email}`);
+            if (window.renderApp) window.renderApp();
           }
         }
       } catch (err) {
@@ -814,6 +815,7 @@
       if (result && result.user) {
         console.log("Redirect sign-in successful:", result.user.displayName);
         if (window.showToast) window.showToast(`Welcome back, ${result.user.displayName || result.user.email}!`);
+        if (window.renderApp) window.renderApp();
       }
     }).catch((err) => {
       console.error("Redirect sign-in error:", err);
@@ -1688,7 +1690,9 @@
           $("#storage-error").innerHTML = `<h1>Saved data needs attention</h1><p>${esc(storageError)} Your existing saved data was not overwritten. If you have a backup, use Import backup after resolving the storage issue.</p>`;
         }
         refreshSubjectOptions();
+        updateAuthUI(currentUser);
       }
+      window.renderApp = render;
 
       function refreshSubjectOptions() {
         const list = $("#subject-options");
