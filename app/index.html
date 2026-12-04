@@ -151,23 +151,29 @@
     .user-profile-badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 4px 10px 4px 5px;
-      border: 1px solid var(--line);
+      gap: 7px;
+      padding: 4px 12px 4px 5px;
+      border: 1.5px solid var(--brand);
       border-radius: 99px;
       background: var(--surface);
       cursor: pointer;
-      font-size: 11px;
-      font-weight: 650;
+      font-size: 12px;
+      font-weight: 700;
       color: var(--ink);
-      transition: border-color 0.2s;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
     }
-    .user-profile-badge:hover { border-color: var(--brand); }
+    .user-profile-badge:hover {
+      transform: scale(1.03);
+      border-color: var(--brand);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.14);
+    }
     .user-avatar {
-      width: 22px;
-      height: 22px;
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
       object-fit: cover;
+      border: 1px solid var(--line);
     }
     .button, .icon-button, .nav-link, .alert-card, .calendar-day, .day-tab {
       transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .2s cubic-bezier(0.2, 0.8, 0.4, 1);
