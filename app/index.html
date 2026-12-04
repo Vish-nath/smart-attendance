@@ -756,7 +756,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
-    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
     import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -778,7 +778,30 @@
     window.firebaseApp = app;
     window.firebaseAuth = auth;
     window.firebaseDb = db;
-    window.firebaseSignInWithGoogle = () => signInWithPopup(auth, new GoogleAuthProvider());
+
+    window.firebaseSignInWithGoogle = async () => {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        console.warn("Popup sign-in failed/closed, trying redirect sign-in:", err);
+        if (err.code === "auth/popup-blocked" || err.code === "auth/popup-closed-by-user" || err.code === "auth/unauthorized-domain" || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+          await signInWithRedirect(auth, provider);
+        } else {
+          throw err;
+        }
+      }
+    };
+
+    getRedirectResult(auth).then((result) => {
+      if (result && result.user) {
+        console.log("Redirect sign-in successful:", result.user.displayName);
+      }
+    }).catch((err) => {
+      console.error("Redirect sign-in error:", err);
+    });
+
     window.firebaseSignOut = () => signOut(auth);
     window.firebaseOnAuthStateChanged = (cb) => onAuthStateChanged(auth, cb);
     window.firebaseDoc = doc;
@@ -915,7 +938,7 @@
   <dialog id="profile-dialog" aria-labelledby="profile-title">
     <form class="dialog-content" id="profile-form">
       <h2 id="profile-title">Student Profile</h2>
-      <p>Update your display name and current semester.</p>
+      <p>Update your display name, semester, and branch.</p>
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
         <img id="profile-modal-avatar" src="../assets/icon-192.png" class="user-avatar" style="width:44px;height:44px" alt="Avatar">
         <div>
@@ -930,6 +953,10 @@
       <div class="field">
         <label for="profile-sem-input">Semester / Sem</label>
         <input id="profile-sem-input" name="semester" type="text" maxlength="30" placeholder="e.g. Semester 5 / Sem 5">
+      </div>
+      <div class="field">
+        <label for="profile-branch-input">Branch / Stream</label>
+        <input id="profile-branch-input" name="branch" type="text" maxlength="50" placeholder="e.g. Computer Science / CSE">
       </div>
       <div class="dialog-actions" style="justify-content:space-between;width:100%">
         <button class="button danger" type="button" data-action="google-signout">Sign Out</button>
@@ -1015,6 +1042,7 @@
         version: 1,
         studentName: "",
         semester: "",
+        branch: "",
         timetable: DAYS.map(() => Array(7).fill("")),
         attendance: {},
         extras: {},
@@ -1100,6 +1128,7 @@
 
         const studentName = typeof imported.studentName === "string" ? imported.studentName : (typeof imported.name === "string" ? imported.name : "");
         const semester = typeof imported.semester === "string" ? imported.semester : (typeof imported.sem === "string" ? imported.sem : "");
+        const branch = typeof imported.branch === "string" ? imported.branch : (typeof imported.stream === "string" ? imported.stream : "");
 
         let timetable = imported.timetable;
         if (!Array.isArray(timetable) || timetable.length !== 6) {
@@ -1163,6 +1192,7 @@
           version: 1,
           studentName,
           semester,
+          branch,
           timetable,
           attendance,
           extras,
@@ -1616,8 +1646,11 @@
           page.classList.toggle("active", id === activeId);
           if (id === activeId) $("#page-title").textContent = title;
         });
+        const studentLabel = data.studentName ? data.studentName : (currentUser ? (currentUser.displayName || "STUDENT") : "STUDENT");
+        const detailsList = [data.semester, data.branch].filter(Boolean);
+        const semLabel = detailsList.length > 0 ? ` (${detailsList.join(" · ")})` : "";
         $("#eyebrow").textContent = activeId === "dashboard"
-          ? `YOUR STUDENT SPACE · ${(data.studentName || "STUDENT").toUpperCase()}${data.semester ? " (" + data.semester.toUpperCase() + ")" : ""}`
+          ? `YOUR STUDENT SPACE · ${studentLabel.toUpperCase()}${semLabel.toUpperCase()}`
           : `YOUR STUDENT SPACE · ${pages[activeId][0].toUpperCase()}`;
         $("#today-label").textContent = humanDate(todayKey(), { weekday: "short", day: "numeric", month: "short", year: "numeric" });
         $$("#top-nav a").forEach((link) => {
@@ -2532,10 +2565,11 @@
           const formData = new FormData(event.target);
           data.studentName = String(formData.get("studentName") || "").trim();
           data.semester = String(formData.get("semester") || "").trim();
+          data.branch = String(formData.get("branch") || "").trim();
           saveData();
           render();
           if ($("#profile-dialog")) $("#profile-dialog").close();
-          showToast("Profile saved! Name and semester updated.");
+          showToast("Profile saved! Name, semester, and branch updated.");
         } else if (event.target.id === "extra-form") {
           const formData = new FormData(event.target);
           const date = String(formData.get("date"));
