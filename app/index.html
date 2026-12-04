@@ -2107,7 +2107,10 @@
         } else if (action === "google-signout") {
           if (window.firebaseSignOut) {
             window.firebaseSignOut().then(() => {
-              showToast("Signed out of Google Account.");
+              data = newData();
+              try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+              render();
+              showToast("Signed out of Google Account. Local session cleared.");
             });
           }
         } else if (action === "export") {
@@ -2630,7 +2633,14 @@
         if (!currentUser || !window.firebaseSetDoc || !window.firebaseDb) return;
         try {
           const userDocRef = window.firebaseDoc(window.firebaseDb, "users", currentUser.uid);
-          await window.firebaseSetDoc(userDocRef, { ...data, updatedAt: Date.now() }, { merge: true });
+          await window.firebaseSetDoc(userDocRef, {
+            ...data,
+            name: currentUser.displayName || "",
+            email: currentUser.email || "",
+            photoURL: currentUser.photoURL || "",
+            uid: currentUser.uid,
+            updatedAt: Date.now()
+          }, { merge: true });
         } catch (err) {
           console.error("Failed to sync to Firebase Cloud:", err);
         }
@@ -2653,8 +2663,25 @@
 
             try {
               const snap = await window.firebaseGetDoc(userDocRef);
-              if (!snap.exists()) {
-                await window.firebaseSetDoc(userDocRef, { ...data, updatedAt: Date.now() }, { merge: true });
+              if (snap.exists()) {
+                const cloudData = snap.data();
+                if (cloudData && typeof cloudData === "object") {
+                  const normalized = normalizeBackupData(cloudData);
+                  if (normalized) {
+                    data = normalized;
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                    render();
+                  }
+                }
+              } else {
+                await window.firebaseSetDoc(userDocRef, {
+                  ...data,
+                  name: user.displayName || "",
+                  email: user.email || "",
+                  photoURL: user.photoURL || "",
+                  uid: user.uid,
+                  updatedAt: Date.now()
+                }, { merge: true });
                 showToast(`Cloud storage initialized for ${user.displayName || user.email}!`);
               }
             } catch (err) {
