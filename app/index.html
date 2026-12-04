@@ -902,6 +902,34 @@
       <div class="dialog-actions"><button class="button primary" type="button" data-action="celebration-close">Awesome!</button></div>
     </div>
   </dialog>
+  <dialog id="profile-dialog" aria-labelledby="profile-title">
+    <form class="dialog-content" id="profile-form">
+      <h2 id="profile-title">Student Profile</h2>
+      <p>Update your display name and current semester.</p>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <img id="profile-modal-avatar" src="../assets/icon-192.png" class="user-avatar" style="width:44px;height:44px" alt="Avatar">
+        <div>
+          <strong id="profile-modal-email" style="display:block;font-size:13px">student@gmail.com</strong>
+          <span class="status-pill good" style="margin-top:2px">Google Account Connected</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="profile-name-input">Your Name</label>
+        <input id="profile-name-input" name="studentName" type="text" maxlength="80" placeholder="e.g. John Doe" required>
+      </div>
+      <div class="field">
+        <label for="profile-sem-input">Semester / Sem</label>
+        <input id="profile-sem-input" name="semester" type="text" maxlength="30" placeholder="e.g. Semester 5 / Sem 5">
+      </div>
+      <div class="dialog-actions" style="justify-content:space-between;width:100%">
+        <button class="button danger" type="button" data-action="google-signout">Sign Out</button>
+        <div style="display:flex;gap:8px">
+          <button class="button" type="button" data-action="profile-close">Cancel</button>
+          <button class="button primary" type="submit">Save Profile</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
   <input id="import-file" class="sr-only" type="file" accept="application/json,.json">
   <script>
     (() => {
@@ -975,6 +1003,8 @@
       }
       const newData = () => ({
         version: 1,
+        studentName: "",
+        semester: "",
         timetable: DAYS.map(() => Array(7).fill("")),
         attendance: {},
         extras: {},
@@ -1058,6 +1088,9 @@
       function normalizeBackupData(imported) {
         if (!imported || typeof imported !== "object") return null;
 
+        const studentName = typeof imported.studentName === "string" ? imported.studentName : (typeof imported.name === "string" ? imported.name : "");
+        const semester = typeof imported.semester === "string" ? imported.semester : (typeof imported.sem === "string" ? imported.sem : "");
+
         let timetable = imported.timetable;
         if (!Array.isArray(timetable) || timetable.length !== 6) {
           timetable = DAYS.map(() => Array(7).fill(""));
@@ -1118,6 +1151,8 @@
 
         return {
           version: 1,
+          studentName,
+          semester,
           timetable,
           attendance,
           extras,
@@ -1571,7 +1606,9 @@
           page.classList.toggle("active", id === activeId);
           if (id === activeId) $("#page-title").textContent = title;
         });
-        $("#eyebrow").textContent = activeId === "dashboard" ? "YOUR STUDENT SPACE" : "YOUR STUDENT SPACE · " + pages[activeId][0].toUpperCase();
+        $("#eyebrow").textContent = activeId === "dashboard"
+          ? `YOUR STUDENT SPACE · ${(data.studentName || "STUDENT").toUpperCase()}${data.semester ? " (" + data.semester.toUpperCase() + ")" : ""}`
+          : `YOUR STUDENT SPACE · ${pages[activeId][0].toUpperCase()}`;
         $("#today-label").textContent = humanDate(todayKey(), { weekday: "short", day: "numeric", month: "short", year: "numeric" });
         $$("#top-nav a").forEach((link) => {
           if (link.dataset.page === activeId) link.setAttribute("aria-current", "page");
@@ -2096,6 +2133,10 @@
             }
             showToast("Changes applied to timetable draft. Review and click 'Save timetable'.");
           }
+        } else if (action === "profile-open") {
+          openProfileDialog();
+        } else if (action === "profile-close") {
+          $("#profile-dialog").close();
         } else if (action === "google-signin") {
           if (window.firebaseSignInWithGoogle) {
             window.firebaseSignInWithGoogle().catch((err) => {
@@ -2105,6 +2146,7 @@
             showToast("Google Authentication is initializing. Please wait...", true);
           }
         } else if (action === "google-signout") {
+          if ($("#profile-dialog")) $("#profile-dialog").close();
           if (window.firebaseSignOut) {
             window.firebaseSignOut().then(() => {
               data = newData();
@@ -2476,6 +2518,14 @@
           sendChatMessage(event);
         } else if (event.target.id === "report-form") {
           handleReportSubmit(event.target);
+        } else if (event.target.id === "profile-form") {
+          const formData = new FormData(event.target);
+          data.studentName = String(formData.get("studentName") || "").trim();
+          data.semester = String(formData.get("semester") || "").trim();
+          saveData();
+          render();
+          if ($("#profile-dialog")) $("#profile-dialog").close();
+          showToast("Profile saved! Name and semester updated.");
         } else if (event.target.id === "extra-form") {
           const formData = new FormData(event.target);
           const date = String(formData.get("date"));
@@ -2616,11 +2666,12 @@
         if (!container) return;
         if (user) {
           const avatar = user.photoURL || "../assets/icon-192.png";
-          const displayName = user.displayName || user.email || "Student";
+          const displayName = data.studentName || user.displayName || user.email || "Student";
           const shortName = displayName.split(" ")[0];
-          container.innerHTML = `<div class="user-profile-badge" data-action="google-signout" title="Signed in as ${esc(displayName)} (${esc(user.email || "")}). Click to Sign Out.">
+          const semLabel = data.semester ? ` (${data.semester})` : "";
+          container.innerHTML = `<div class="user-profile-badge" data-action="profile-open" title="Signed in as ${esc(displayName)} (${esc(user.email || "")}). Click to manage profile / semester.">
             <img src="${esc(avatar)}" class="user-avatar" alt="${esc(displayName)}">
-            <span>${esc(shortName)}</span>
+            <span>${esc(shortName)}${esc(semLabel)}</span>
           </div>`;
         } else {
           container.innerHTML = `<button class="button soft" type="button" data-action="google-signin" id="google-signin-btn">
@@ -2629,13 +2680,37 @@
         }
       }
 
+      function openProfileDialog() {
+        const dialog = $("#profile-dialog");
+        if (!dialog) return;
+        const avatarImg = $("#profile-modal-avatar");
+        const emailSpan = $("#profile-modal-email");
+        const nameInput = $("#profile-name-input");
+        const semInput = $("#profile-sem-input");
+
+        if (currentUser) {
+          if (avatarImg) avatarImg.src = currentUser.photoURL || "../assets/icon-192.png";
+          if (emailSpan) emailSpan.textContent = currentUser.email || currentUser.displayName || "Google User";
+          if (nameInput) nameInput.value = data.studentName || currentUser.displayName || "";
+          if (semInput) semInput.value = data.semester || "";
+        } else {
+          if (nameInput) nameInput.value = data.studentName || "";
+          if (semInput) semInput.value = data.semester || "";
+        }
+
+        if (typeof dialog.showModal === "function") dialog.showModal();
+      }
+
       async function saveToCloudIfSignedIn() {
         if (!currentUser || !window.firebaseSetDoc || !window.firebaseDb) return;
         try {
           const userDocRef = window.firebaseDoc(window.firebaseDb, "users", currentUser.uid);
           await window.firebaseSetDoc(userDocRef, {
             ...data,
-            name: currentUser.displayName || "",
+            name: data.studentName || currentUser.displayName || "",
+            sem: data.semester || "",
+            studentName: data.studentName || currentUser.displayName || "",
+            semester: data.semester || "",
             email: currentUser.email || "",
             photoURL: currentUser.photoURL || "",
             uid: currentUser.uid,
