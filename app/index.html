@@ -782,14 +782,30 @@
     window.firebaseSignInWithGoogle = async () => {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
+      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
       try {
-        await signInWithPopup(auth, provider);
-      } catch (err) {
-        console.warn("Popup sign-in failed/closed, trying redirect sign-in:", err);
-        if (err.code === "auth/popup-blocked" || err.code === "auth/popup-closed-by-user" || err.code === "auth/unauthorized-domain" || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+        if (isMobile) {
+          if (window.showToast) window.showToast("Redirecting to Google Sign-In...");
           await signInWithRedirect(auth, provider);
         } else {
-          throw err;
+          if (window.showToast) window.showToast("Opening Google Sign-In...");
+          const res = await signInWithPopup(auth, provider);
+          if (res && res.user && window.showToast) {
+            window.showToast(`Signed in as ${res.user.displayName || res.user.email}`);
+          }
+        }
+      } catch (err) {
+        console.error("Sign-in error:", err);
+        if (err.code === "auth/popup-closed-by-user") {
+          if (window.showToast) window.showToast("Sign-in cancelled.", true);
+        } else if (err.code === "auth/popup-blocked") {
+          if (window.showToast) window.showToast("Popup blocked. Trying redirect...", true);
+          await signInWithRedirect(auth, provider);
+        } else if (err.code === "auth/unauthorized-domain") {
+          if (window.showToast) window.showToast("Domain not authorized in Firebase Console! Please add this domain under Firebase -> Auth -> Settings.", true);
+        } else {
+          if (window.showToast) window.showToast(`Sign-in error: ${err.message}`, true);
         }
       }
     };
@@ -797,9 +813,19 @@
     getRedirectResult(auth).then((result) => {
       if (result && result.user) {
         console.log("Redirect sign-in successful:", result.user.displayName);
+        if (window.showToast) window.showToast(`Welcome back, ${result.user.displayName || result.user.email}!`);
       }
     }).catch((err) => {
       console.error("Redirect sign-in error:", err);
+      setTimeout(() => {
+        if (window.showToast) {
+          if (err.code === "auth/unauthorized-domain") {
+            window.showToast("Domain not authorized in Firebase Console! Please add this domain under Firebase -> Auth -> Settings.", true);
+          } else {
+            window.showToast(`Redirect sign-in error: ${err.message}`, true);
+          }
+        }
+      }, 1000);
     });
 
     window.firebaseSignOut = () => signOut(auth);
