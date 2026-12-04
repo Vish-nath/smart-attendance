@@ -553,6 +553,16 @@
       border-style: solid;
       border-color: transparent transparent transparent var(--line);
     }
+    .chat-fab-container.snapped-left .chat-tooltip {
+      right: auto;
+      left: 70px;
+    }
+    .chat-fab-container.snapped-left .chat-tooltip::after {
+      right: auto;
+      left: -5px;
+      border-width: 5px 5px 5px 0;
+      border-color: transparent var(--line) transparent transparent;
+    }
     @keyframes tooltip-bounce {
       0%, 100% { transform: translateX(0); }
       50% { transform: translateX(-5px); }
@@ -2571,18 +2581,52 @@
         let dragDistance = 0;
         const POS_KEY = "classmate.chat-fab-pos.v1";
 
+        function snapToNearestEdge(leftPos, topPos) {
+          const width = element.offsetWidth || 56;
+          const height = element.offsetHeight || 56;
+          const centerX = leftPos + width / 2;
+          const screenMid = window.innerWidth / 2;
+
+          let targetLeft = 10;
+          let isLeftEdge = true;
+
+          if (centerX >= screenMid) {
+            targetLeft = window.innerWidth - width - 10;
+            isLeftEdge = false;
+          }
+
+          const targetTop = Math.max(10, Math.min(window.innerHeight - height - 10, topPos));
+
+          element.style.transition = "left 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)";
+          element.style.left = targetLeft + "px";
+          element.style.top = targetTop + "px";
+
+          element.classList.toggle("snapped-left", isLeftEdge);
+
+          setTimeout(() => {
+            element.style.transition = "";
+          }, 320);
+
+          try {
+            localStorage.setItem(POS_KEY, JSON.stringify({ left: targetLeft, top: targetTop, isLeftEdge }));
+          } catch (err) {}
+        }
+
         try {
           const saved = localStorage.getItem(POS_KEY);
           if (saved) {
-            const { left, top } = JSON.parse(saved);
+            const { left, top, isLeftEdge } = JSON.parse(saved);
             if (typeof left === "number" && typeof top === "number") {
-              const clampedLeft = Math.max(10, Math.min(window.innerWidth - 66, left));
-              const clampedTop = Math.max(10, Math.min(window.innerHeight - 66, top));
+              const width = 56;
+              const height = 56;
+              const clampedLeft = Math.max(10, Math.min(window.innerWidth - width - 10, left));
+              const clampedTop = Math.max(10, Math.min(window.innerHeight - height - 10, top));
               element.style.right = "auto";
               element.style.bottom = "auto";
               element.style.transform = "none";
               element.style.left = clampedLeft + "px";
               element.style.top = clampedTop + "px";
+              element.classList.toggle("snapped-left", Boolean(isLeftEdge));
             }
           }
         } catch (err) {}
@@ -2598,6 +2642,7 @@
           initialLeft = rect.left;
           initialTop = rect.top;
 
+          element.style.transition = "";
           element.style.right = "auto";
           element.style.bottom = "auto";
           element.style.transform = "none";
@@ -2622,7 +2667,7 @@
             isDragging = true;
             if (e.cancelable) e.preventDefault();
 
-            const newLeft = Math.max(10, Math.min(window.innerWidth - element.offsetWidth - 10, initialLeft + dx));
+            const newLeft = Math.max(0, Math.min(window.innerWidth - element.offsetWidth, initialLeft + dx));
             const newTop = Math.max(10, Math.min(window.innerHeight - element.offsetHeight - 10, initialTop + dy));
 
             element.style.left = newLeft + "px";
@@ -2640,10 +2685,8 @@
           button.removeEventListener("pointercancel", onPointerUp);
 
           if (isDragging) {
-            try {
-              const rect = element.getBoundingClientRect();
-              localStorage.setItem(POS_KEY, JSON.stringify({ left: rect.left, top: rect.top }));
-            } catch (err) {}
+            const rect = element.getBoundingClientRect();
+            snapToNearestEdge(rect.left, rect.top);
           }
         }
 
@@ -2656,6 +2699,11 @@
             isDragging = false;
           }
         }, true);
+
+        window.addEventListener("resize", () => {
+          const rect = element.getBoundingClientRect();
+          snapToNearestEdge(rect.left, rect.top);
+        });
       }
 
       let currentUser = null;
