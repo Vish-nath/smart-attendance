@@ -864,6 +864,7 @@
     window.firebaseSetDoc = setDoc;
     window.firebaseGetDoc = getDoc;
     window.firebaseOnSnapshot = onSnapshot;
+    window.dispatchEvent(new Event("classmate-firebase-ready"));
   </script>
 </head>
 <body>
@@ -879,6 +880,7 @@
           <div class="top-actions">
             <span class="today-label" id="today-label"></span>
             <div id="google-auth-container">
+              <button class="button soft" type="button" data-action="google-signin" aria-label="Sign in with Google to sync your data">☁ Sign in to sync</button>
             </div>
             <button class="button soft" type="button" data-action="extra-open">＋ Extra class</button>
             <button class="button report-bug-btn" type="button" data-action="report-open">
@@ -2251,11 +2253,10 @@
           if ($("#profile-dialog")) $("#profile-dialog").close();
           if (window.firebaseSignOut) {
             window.firebaseSignOut().then(() => {
-              data = newData();
-              try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
-              render();
-              showToast("Signed out of Google Account. Local session cleared.");
-            });
+              showToast("Signed out. Your data remains saved on this device.");
+            }).catch((err) => showToast(`Could not sign out: ${err.message}`, true));
+          } else {
+            showToast("Google Authentication is unavailable. Your local data is safe.", true);
           }
         } else if (action === "export") {
           exportBackup();
@@ -2801,6 +2802,7 @@
 
       let currentUser = null;
       let unsubscribeCloudSync = null;
+      let authListenerInitialized = false;
 
       function updateAuthUI(user) {
         const container = $("#google-auth-container");
@@ -2815,7 +2817,7 @@
             <span>${esc(shortName)}${esc(semLabel)}</span>
           </div>`;
         } else {
-          container.innerHTML = "";
+          container.innerHTML = '<button class="button soft" type="button" data-action="google-signin" aria-label="Sign in with Google to sync your data">☁ Sign in to sync</button>';
         }
       }
 
@@ -2868,9 +2870,10 @@
         if (globalLoader) globalLoader.hidden = true;
         if (appContainer) appContainer.hidden = false;
 
-        if (!window.firebaseOnAuthStateChanged) {
+        if (!window.firebaseOnAuthStateChanged || authListenerInitialized) {
           return;
         }
+        authListenerInitialized = true;
 
         window.firebaseOnAuthStateChanged(async (user) => {
           currentUser = user;
@@ -2942,6 +2945,8 @@
         });
         if (window.firebaseRedirectReady) window.firebaseRedirectReady.catch(() => {});
       }
+
+      window.addEventListener("classmate-firebase-ready", initFirebaseCloudSync);
 
       data = loadData();
       loadTheme();
