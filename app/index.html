@@ -2285,8 +2285,9 @@
           const appContainer = $("#app-container");
           if (loginContainer) loginContainer.hidden = true;
           if (appContainer) appContainer.hidden = false;
+          location.hash = "#dashboard";
           render();
-          showToast("Continuing as Guest. Data is saved locally on this device.");
+          showToast("Welcome! Redirected to your main academics dashboard.");
         } else if (action === "google-signin") {
           if (window.firebaseSignInWithGoogle) {
             window.firebaseSignInWithGoogle().catch((err) => {
