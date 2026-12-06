@@ -186,6 +186,24 @@
       transition: opacity .2s cubic-bezier(0.2, 0.8, 0.4, 1), transform .2s cubic-bezier(0.2, 0.8, 0.4, 1);
       will-change: transform, opacity;
     }
+    .full-screen-center {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: var(--bg); z-index: 9999;
+    }
+    .login-card {
+      background: var(--surface); padding: 40px 30px; border-radius: 20px;
+      box-shadow: var(--shadow); text-align: center; max-width: 90%; width: 360px;
+    }
+    .login-card h2 { margin: 16px 0 8px; font-size: 22px; color: var(--ink); }
+    .login-card p { color: var(--muted); font-size: 14px; margin-bottom: 24px; line-height: 1.5; }
+    .login-logo { font-size: 48px; line-height: 1; }
+    .spinner {
+      width: 40px; height: 40px; border: 4px solid var(--line);
+      border-top-color: var(--brand); border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
     button, input, select { font: inherit; }
     button { color: inherit; }
     a { color: inherit; }
@@ -845,7 +863,21 @@
   </script>
 </head>
 <body>
-  <div class="app-shell">
+  <div id="global-loader" class="full-screen-center">
+    <div class="spinner"></div>
+  </div>
+  <div id="login-container" class="full-screen-center" hidden>
+    <div class="login-card">
+      <div class="login-logo">🎓</div>
+      <h2>Welcome to Classmate</h2>
+      <p>Your smart, offline-first timetable and attendance tracker.</p>
+      <button class="button primary" style="width:100%; justify-content:center; font-size:16px; padding:12px; border-radius:12px;" type="button" data-action="google-signin">
+        <span>🔑</span> Continue with Google
+      </button>
+    </div>
+  </div>
+  <div id="app-container" hidden>
+    <div class="app-shell">
     <main>
       <header class="topbar">
         <div class="topbar-main">
@@ -853,9 +885,6 @@
           <div class="top-actions">
             <span class="today-label" id="today-label"></span>
             <div id="google-auth-container">
-              <button class="button soft" type="button" data-action="google-signin" id="google-signin-btn">
-                <span>🔑</span> Google Sign-In
-              </button>
             </div>
             <button class="button soft" type="button" data-action="extra-open">＋ Extra class</button>
             <button class="button report-bug-btn" type="button" data-action="report-open">
@@ -2792,9 +2821,7 @@
             <span>${esc(shortName)}${esc(semLabel)}</span>
           </div>`;
         } else {
-          container.innerHTML = `<button class="button soft" type="button" data-action="google-signin" id="google-signin-btn">
-            <span>🔑</span> Google Sign-In
-          </button>`;
+          container.innerHTML = "";
         }
       }
 
@@ -2840,7 +2867,15 @@
       }
 
       function initFirebaseCloudSync() {
-        if (!window.firebaseOnAuthStateChanged) return;
+        const globalLoader = $("#global-loader");
+        const loginContainer = $("#login-container");
+        const appContainer = $("#app-container");
+
+        if (!window.firebaseOnAuthStateChanged) {
+          if (globalLoader) globalLoader.hidden = true;
+          if (appContainer) appContainer.hidden = false;
+          return;
+        }
 
         window.firebaseOnAuthStateChanged(async (user) => {
           currentUser = user;
@@ -2852,6 +2887,10 @@
           }
 
           if (user) {
+            if (globalLoader) globalLoader.hidden = false;
+            if (loginContainer) loginContainer.hidden = true;
+            if (appContainer) appContainer.hidden = true;
+
             const userDocRef = window.firebaseDoc(window.firebaseDb, "users", user.uid);
 
             try {
@@ -2863,7 +2902,6 @@
                   if (normalized) {
                     data = normalized;
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-                    render();
                   }
                 }
               } else {
@@ -2894,6 +2932,14 @@
                 }
               }
             }, (err) => console.error("Firestore snapshot error:", err));
+
+            render();
+            if (globalLoader) globalLoader.hidden = true;
+            if (appContainer) appContainer.hidden = false;
+          } else {
+            if (globalLoader) globalLoader.hidden = true;
+            if (appContainer) appContainer.hidden = true;
+            if (loginContainer) loginContainer.hidden = false;
           }
         });
       }
@@ -2946,5 +2992,6 @@
       }
     })();
   </script>
+  </div>
 </body>
 </html>
