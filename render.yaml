@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: smart-attendance
+    runtime: static
+    buildCommand: echo "Static web app ready"
+    staticPublishPath: .
+    headers:
+      - path: /**
+        name: Cache-Control
+        value: no-cache, no-store, must-revalidate
