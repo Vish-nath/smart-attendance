@@ -191,21 +191,6 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       background: var(--bg); z-index: 9999;
     }
-    .login-card {
-      position: relative; overflow: hidden;
-      background: var(--surface-frosted); padding: 40px 30px; border: 1px solid var(--line); border-radius: 24px;
-      box-shadow: 0 24px 70px rgb(34 45 77 / 16%); text-align: center; max-width: min(90vw, 410px); width: 100%;
-      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
-      animation: login-enter .5s cubic-bezier(.2,.8,.2,1) both;
-    }
-    @keyframes login-enter { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }
-    .login-card h2 { margin: 16px 0 8px; font-size: 22px; color: var(--ink); }
-    .login-card p { color: var(--muted); font-size: 14px; margin-bottom: 24px; line-height: 1.5; }
-    .login-logo { font-size: 48px; line-height: 1; }
-    .login-card .button { min-height: 48px; box-shadow: 0 8px 18px color-mix(in srgb, var(--brand) 20%, transparent); }
-    .login-card .button:hover { transform: translateY(-2px); box-shadow: 0 12px 24px color-mix(in srgb, var(--brand) 28%, transparent); }
-    .login-status { min-height: 20px; margin-top: 14px; color: var(--muted); font-size: 12px; }
-    .login-status:empty { display: none; }
     .spinner {
       width: 40px; height: 40px; border: 4px solid var(--line);
       border-top-color: var(--brand); border-radius: 50%;
@@ -784,9 +769,6 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
-    @media (max-width: 480px) {
-      .login-card { padding: 34px 24px; border-radius: 20px; }
-    }
   </style>
   <script type="module">
     window.firebaseModuleLoaded = false;
@@ -795,12 +777,10 @@
     });
     window.addEventListener("error", (event) => {
       if (event.target && event.target.tagName === "SCRIPT") {
-        const status = document.querySelector("#login-status");
-        if (status) status.textContent = "Google sign-in failed to load. Check your connection and refresh.";
         const loader = document.querySelector("#global-loader");
-        const login = document.querySelector("#login-container");
+        const appContainer = document.querySelector("#app-container");
         if (loader) loader.hidden = true;
-        if (login) login.hidden = false;
+        if (appContainer) appContainer.hidden = false;
       }
     }, true);
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -833,9 +813,6 @@
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
       const isMobile = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      const status = document.querySelector("#login-status");
-      if (status) status.textContent = "Connecting to Google…";
-
       try {
         if (isMobile) {
           if (window.showToast) window.showToast("Redirecting to Google Sign-In...");
@@ -849,7 +826,6 @@
         }
       } catch (err) {
         console.error("Sign-in error:", err);
-        if (status) status.textContent = "";
         if (err.code === "auth/popup-closed-by-user") {
           if (window.showToast) window.showToast("Sign-in cancelled.", true);
         } else if (err.code === "auth/popup-blocked") {
@@ -891,26 +867,10 @@
   </script>
 </head>
 <body>
-  <div id="global-loader" class="full-screen-center">
+  <div id="global-loader" class="full-screen-center" hidden>
     <div class="spinner"></div>
   </div>
-  <div id="login-container" class="full-screen-center" hidden>
-    <div class="login-card">
-      <div class="login-logo">🎓</div>
-      <h2>Welcome to Classmate</h2>
-      <p>Your smart, offline-first timetable and attendance tracker.</p>
-      <div style="display:flex; flex-direction:column; gap:10px; width:100%">
-        <button class="button primary" style="width:100%; justify-content:center; font-size:15px; padding:12px; border-radius:12px;" type="button" data-action="google-signin">
-          <span aria-hidden="true">🔑</span> Continue with Google
-        </button>
-        <button class="button soft" style="width:100%; justify-content:center; font-size:14px; padding:10px; border-radius:12px;" type="button" data-action="skip-login">
-          <span>⚡</span> Skip / Continue as Guest
-        </button>
-      </div>
-      <div class="login-status" id="login-status" role="status" aria-live="polite"></div>
-    </div>
-  </div>
-  <div id="app-container" hidden>
+  <div id="app-container">
     <div class="app-shell">
     <main>
       <header class="topbar">
@@ -2279,15 +2239,6 @@
           openProfileDialog();
         } else if (action === "profile-close") {
           $("#profile-dialog").close();
-        } else if (action === "skip-login") {
-          isGuestMode = true;
-          const loginContainer = $("#login-container");
-          const appContainer = $("#app-container");
-          if (loginContainer) loginContainer.hidden = true;
-          if (appContainer) appContainer.hidden = false;
-          location.hash = "#dashboard";
-          render();
-          showToast("Welcome! Redirected to your main academics dashboard.");
         } else if (action === "google-signin") {
           if (window.firebaseSignInWithGoogle) {
             window.firebaseSignInWithGoogle().catch((err) => {
@@ -2850,7 +2801,6 @@
 
       let currentUser = null;
       let unsubscribeCloudSync = null;
-      let isGuestMode = false;
 
       function updateAuthUI(user) {
         const container = $("#google-auth-container");
@@ -2912,15 +2862,13 @@
 
       function initFirebaseCloudSync() {
         const globalLoader = $("#global-loader");
-        const loginContainer = $("#login-container");
         const appContainer = $("#app-container");
 
+        // Firebase is optional for the local-first app; never block the dashboard on auth.
+        if (globalLoader) globalLoader.hidden = true;
+        if (appContainer) appContainer.hidden = false;
+
         if (!window.firebaseOnAuthStateChanged) {
-          if (globalLoader) globalLoader.hidden = true;
-          if (appContainer) appContainer.hidden = true;
-          if (loginContainer) loginContainer.hidden = false;
-          const status = $("#login-status");
-          if (status) status.textContent = "Google sign-in could not load. Check your connection and refresh.";
           return;
         }
 
@@ -2935,7 +2883,6 @@
 
           if (user) {
             if (globalLoader) globalLoader.hidden = true;
-            if (loginContainer) loginContainer.hidden = true;
             if (appContainer) appContainer.hidden = false;
 
             const userDocRef = window.firebaseDoc(window.firebaseDb, "users", user.uid);
@@ -2990,14 +2937,7 @@
             if (globalLoader) globalLoader.hidden = true;
             if (appContainer) appContainer.hidden = false;
           } else {
-            if (globalLoader) globalLoader.hidden = true;
-            if (isGuestMode) {
-              if (appContainer) appContainer.hidden = false;
-              if (loginContainer) loginContainer.hidden = true;
-            } else {
-              if (appContainer) appContainer.hidden = true;
-              if (loginContainer) loginContainer.hidden = false;
-            }
+            render();
           }
         });
         if (window.firebaseRedirectReady) window.firebaseRedirectReady.catch(() => {});
