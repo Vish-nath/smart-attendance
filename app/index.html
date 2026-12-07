@@ -1587,7 +1587,7 @@
         const stats = subjectStats();
         const holiday = isHoliday(selectedDate);
         const wholeDayStatus = data.dayOverrides?.[selectedDate] || "";
-        return `${pageIntro("Mark each class as present, absent or cancelled. Cancelled classes are excluded from your attendance calculation.")}
+        return `${pageIntro("")}
           <div class="date-toolbar"><div><h2>${esc(humanDate(selectedDate))}</h2><p class="card-subtitle">${holiday ? "Holiday · no regular classes" : "Daily class record"}</p></div>${renderCustomDatePicker("attendance-date-picker", selectedDate, "attendance-date", 'aria-label="Choose attendance date"')}</div>
           <section class="card"><div class="card-head"><div><h2>Classes for this date</h2><p class="card-subtitle">Timings are fixed; only subject names can be changed.</p></div><button class="button small soft" type="button" data-action="extra-open" data-date="${selectedDate}">＋ Extra class</button></div>
             ${classes.length ? `<div class="class-actions" style="justify-content:flex-start;margin-bottom:14px"><button class="button small danger" type="button" data-action="whole-day" data-status="absent" data-date="${selectedDate}">Mark whole day absent</button><button class="button small" type="button" data-action="whole-day" data-status="cancelled" data-date="${selectedDate}">Cancel whole day</button>${wholeDayStatus ? `<button class="button small soft" type="button" data-action="whole-day" data-status="clear" data-date="${selectedDate}">Undo whole-day action</button>` : ""}</div>` : ""}
@@ -1669,7 +1669,7 @@
       }
 
       function calendarPage() {
-        return `${pageIntro("Your calendar and holiday rules work offline. Sundays and the 1st and 3rd Saturdays are marked as holidays.")}${monthCalendar()}`;
+        return `${pageIntro("")}${monthCalendar()}`;
       }
 
       function reminderPrompts() {
