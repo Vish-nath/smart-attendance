@@ -812,27 +812,26 @@
     window.firebaseDb = db;
 
     window.firebaseSignInWithGoogle = async () => {
+      if (window.ClassmateNative) {
+        if (window.showToast) window.showToast("Google Sign-In is available in your mobile or desktop web browser. Use Export/Import backup in the Android app.", true);
+        return;
+      }
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
-      const isMobile = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      // On Firebase Hosting (.web.app / .firebaseapp.com), authDomain matches location.hostname,
-      // so both popup and redirect flows stay same-origin without cross-site storage partitioning.
+      // Use popup auth first on both desktop and mobile browsers so cross-origin authDomain
+      // (GitHub Pages / Render -> firebaseapp.com) is not broken by third-party storage partitioning.
+      // Fall back to redirect only when the browser blocks or cannot open popups.
       try {
-        if (isMobile && !isFirebaseHosted) {
-          if (window.showToast) window.showToast("Redirecting to Google Sign-In...");
-          await signInWithRedirect(auth, provider);
-        } else {
-          if (window.showToast) window.showToast("Opening Google Sign-In...");
-          const res = await signInWithPopup(auth, provider);
-          if (res && res.user) {
-            if (window.showToast) window.showToast(`Signed in as ${res.user.displayName || res.user.email}`);
-          }
+        if (window.showToast) window.showToast("Opening Google Sign-In...");
+        const res = await signInWithPopup(auth, provider);
+        if (res && res.user) {
+          if (window.showToast) window.showToast(`Signed in as ${res.user.displayName || res.user.email}`);
         }
       } catch (err) {
         console.error("Sign-in error:", err);
-        if (err.code === "auth/popup-closed-by-user") {
+        if (err.code === "auth/popup-closed-by-user" || err.code === "auth/cancelled-popup-request") {
           if (window.showToast) window.showToast("Sign-in cancelled.", true);
-        } else if (err.code === "auth/popup-blocked") {
+        } else if (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment") {
           if (window.showToast) window.showToast("Popup blocked. Trying redirect...", true);
           await signInWithRedirect(auth, provider);
         } else if (err.code === "auth/unauthorized-domain") {
@@ -1021,9 +1020,12 @@
         <label for="profile-branch-input">Branch / Stream</label>
         <input id="profile-branch-input" name="branch" type="text" maxlength="50" placeholder="e.g. Computer Science / CSE">
       </div>
-      <div class="dialog-actions" style="justify-content:space-between;width:100%">
-        <button class="button danger" type="button" data-action="google-signout">Sign Out</button>
-        <div style="display:flex;gap:8px">
+      <div class="dialog-actions" style="justify-content:space-between;width:100%;flex-wrap:wrap;gap:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="button danger" type="button" data-action="google-signout">Sign Out</button>
+          <button class="button soft" type="button" data-action="reset-account-data">Reset Data</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-left:auto">
           <button class="button" type="button" data-action="profile-close">Cancel</button>
           <button class="button primary" type="submit">Save Profile</button>
         </div>
@@ -1036,6 +1038,8 @@
       "use strict";
 
       const STORAGE_KEY = "classmate.student-data.v1";
+      const USER_STORAGE_PREFIX = "classmate.student-data.v1:user:";
+      const OWNER_STORAGE_KEY = "classmate.student-data.owner.v1";
       const THRESHOLD = 85;
       const REMINDER_THRESHOLD = THRESHOLD;
       let timetableDraft = null;
@@ -1293,8 +1297,47 @@
           value.notified && typeof value.notified === "object" && !Array.isArray(value.notified);
       }
 
-      function loadData() {
+      function userStorageKey(uid) {
+        return `${USER_STORAGE_PREFIX}${uid}`;
+      }
+
+      function activeStorageKey() {
+        return currentUser && currentUser.uid ? userStorageKey(currentUser.uid) : STORAGE_KEY;
+      }
+
+      function hasAnyUserStorageKey() {
         try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith(USER_STORAGE_PREFIX)) return true;
+          }
+        } catch (_) {}
+        return false;
+      }
+
+      function readStoredDataFromKey(key) {
+        try {
+          const saved = localStorage.getItem(key);
+          if (saved === null) return null;
+          const parsed = JSON.parse(saved);
+          return normalizeBackupData(parsed);
+        } catch (error) {
+          storageError = `Could not read your saved attendance data: ${error.message}`;
+          return null;
+        }
+      }
+
+      function writeDataForKey(key, value, ownerTag = null) {
+        localStorage.setItem(key, JSON.stringify(value));
+        if (ownerTag !== null) {
+          localStorage.setItem(OWNER_STORAGE_KEY, ownerTag);
+        }
+      }
+
+      function loadGuestData() {
+        try {
+          const owner = localStorage.getItem(OWNER_STORAGE_KEY);
+          if (owner && owner !== "guest") return newData();
           const saved = localStorage.getItem(STORAGE_KEY);
           if (saved === null) return newData();
           const parsed = JSON.parse(saved);
@@ -1307,9 +1350,21 @@
         }
       }
 
+      function loadUserLocalData(uid) {
+        if (!uid) return newData();
+        return readStoredDataFromKey(userStorageKey(uid)) || newData();
+      }
+
+      function loadData() {
+        if (currentUser && currentUser.uid) return loadUserLocalData(currentUser.uid);
+        return loadGuestData();
+      }
+
       function saveData() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          const key = activeStorageKey();
+          const ownerTag = currentUser && currentUser.uid ? null : "guest";
+          writeDataForKey(key, data, ownerTag);
           saveToCloudIfSignedIn();
           return true;
         } catch (error) {
@@ -2261,12 +2316,28 @@
         } else if (action === "google-signout") {
           if ($("#profile-dialog")) $("#profile-dialog").close();
           if (window.firebaseSignOut) {
+            if (currentUser && currentUser.uid) {
+              try {
+                writeDataForKey(userStorageKey(currentUser.uid), data);
+              } catch (_) {}
+            }
             window.firebaseSignOut().then(() => {
-              showToast("Signed out. Your data remains saved on this device.");
+              showToast("Signed out. Your account data remains isolated to your Google account.");
             }).catch((err) => showToast(`Could not sign out: ${err.message}`, true));
           } else {
             showToast("Google Authentication is unavailable. Your local data is safe.", true);
           }
+        } else if (action === "reset-account-data") {
+          const scopeLabel = currentUser
+            ? `for ${currentUser.email || currentUser.displayName || "this Google account"} (including cloud sync)`
+            : "stored on this device";
+          if (!window.confirm(`Reset all timetable and attendance data ${scopeLabel}? This cannot be undone.`)) return;
+          data = newData();
+          timetableDraft = null;
+          if ($("#profile-dialog")) $("#profile-dialog").close();
+          saveData();
+          render();
+          showToast(currentUser ? "Account data reset locally and in cloud sync." : "Device data reset.");
         } else if (action === "export") {
           exportBackup();
         } else if (action === "import") {
@@ -2812,6 +2883,8 @@
       let currentUser = null;
       let unsubscribeCloudSync = null;
       let authListenerInitialized = false;
+      let authSyncGeneration = 0;
+      let cloudSyncReadyForUid = null;
 
       function updateAuthUI(user) {
         const container = $("#google-auth-container");
@@ -2905,10 +2978,11 @@
       }
 
       async function saveToCloudIfSignedIn() {
-        if (!currentUser || !window.firebaseSetDoc || !window.firebaseDb) return;
+        if (!currentUser || !currentUser.uid || cloudSyncReadyForUid !== currentUser.uid || !window.firebaseSetDoc || !window.firebaseDb) return;
+        const targetUid = currentUser.uid;
         try {
-          const userDocRef = window.firebaseDoc(window.firebaseDb, "users", currentUser.uid);
-          await window.firebaseSetDoc(userDocRef, serializeDataForFirestore(data, currentUser), { merge: true });
+          const userDocRef = window.firebaseDoc(window.firebaseDb, "users", targetUid);
+          await window.firebaseSetDoc(userDocRef, serializeDataForFirestore(data, currentUser));
         } catch (err) {
           console.error("Failed to sync to Firebase Cloud:", err);
         }
@@ -2928,7 +3002,11 @@
         authListenerInitialized = true;
 
         window.firebaseOnAuthStateChanged(async (user) => {
+          const authSeq = ++authSyncGeneration;
+          cloudSyncReadyForUid = null;
           currentUser = user;
+          timetableDraft = null;
+          storageError = "";
           updateAuthUI(user);
 
           if (unsubscribeCloudSync) {
@@ -2940,48 +3018,89 @@
             if (globalLoader) globalLoader.hidden = true;
             if (appContainer) appContainer.hidden = false;
 
-            const userDocRef = window.firebaseDoc(window.firebaseDb, "users", user.uid);
+            const uid = user.uid;
+            const hadAnyUserCache = hasAnyUserStorageKey();
+            const existingUserLocal = readStoredDataFromKey(userStorageKey(uid));
+            let initialUserData = existingUserLocal || newData();
+
+            // Immediately switch in-memory state to this user's isolated data before any async Firestore call
+            // so background timers or user actions can never cross-contaminate accounts.
+            data = initialUserData;
+            render();
+
+            const userDocRef = window.firebaseDoc(window.firebaseDb, "users", uid);
             let cloudReady = false;
 
             try {
               const snap = await window.firebaseGetDoc(userDocRef);
+              if (authSyncGeneration !== authSeq || currentUser?.uid !== uid) return;
+
               if (snap.exists()) {
                 const cloudData = snap.data();
                 if (cloudData && typeof cloudData === "object") {
                   const normalized = normalizeBackupData(cloudData);
                   if (normalized) {
-                    if (hasAcademicData(normalized) || !hasAcademicData(data)) {
+                    if (hasAcademicData(normalized) || !hasAcademicData(initialUserData)) {
                       data = normalized;
-                      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                      writeDataForKey(userStorageKey(uid), data);
                     } else {
-                      await window.firebaseSetDoc(userDocRef, serializeDataForFirestore(data, user), { merge: true });
+                      data = initialUserData;
+                      await window.firebaseSetDoc(userDocRef, serializeDataForFirestore(data, user));
                     }
                   }
                 }
+                // Remove legacy unscoped guest key once an authenticated user loads their cloud doc
+                // so it cannot leak into another account later.
+                try {
+                  if (!hadAnyUserCache && localStorage.getItem(OWNER_STORAGE_KEY) !== "guest") {
+                    localStorage.removeItem(STORAGE_KEY);
+                  }
+                } catch (_) {}
               } else {
-                await window.firebaseSetDoc(userDocRef, serializeDataForFirestore(data, user), { merge: true });
+                // Only migrate guest local data on a brand-new cloud account if no previous Google
+                // account has used this browser (or the data was explicitly saved as guest).
+                if (!existingUserLocal && !hadAnyUserCache) {
+                  const guestCandidate = loadGuestData();
+                  if (hasAcademicData(guestCandidate)) {
+                    initialUserData = guestCandidate;
+                    data = initialUserData;
+                    try {
+                      localStorage.removeItem(STORAGE_KEY);
+                      localStorage.removeItem(OWNER_STORAGE_KEY);
+                    } catch (_) {}
+                  }
+                }
+                writeDataForKey(userStorageKey(uid), data);
+                await window.firebaseSetDoc(userDocRef, serializeDataForFirestore(data, user));
+                if (authSyncGeneration !== authSeq || currentUser?.uid !== uid) return;
                 showToast(`Cloud storage initialized for ${user.displayName || user.email}!`);
               }
+              cloudSyncReadyForUid = uid;
               cloudReady = true;
             } catch (err) {
+              if (authSyncGeneration !== authSeq || currentUser?.uid !== uid) return;
               console.error("Cloud fetch error:", err);
               showToast(cloudSyncErrorMessage(err), true);
             }
 
+            if (authSyncGeneration !== authSeq || currentUser?.uid !== uid) return;
+
             try {
               unsubscribeCloudSync = window.firebaseOnSnapshot(userDocRef, (docSnap) => {
+                if (authSyncGeneration !== authSeq || currentUser?.uid !== uid) return;
                 if (docSnap.exists()) {
                   const cloudData = docSnap.data();
                   if (cloudData && typeof cloudData === "object") {
                     const normalized = normalizeBackupData(cloudData);
-                    if (normalized && JSON.stringify(normalized) !== JSON.stringify(data) && (hasAcademicData(normalized) || !hasAcademicData(data))) {
+                    if (normalized && JSON.stringify(normalized) !== JSON.stringify(data) && (cloudReady || hasAcademicData(normalized) || !hasAcademicData(data))) {
                       data = normalized;
-                      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                      writeDataForKey(userStorageKey(uid), data);
                       render();
                     }
                   }
                 }
               }, (err) => {
+                if (authSyncGeneration !== authSeq || currentUser?.uid !== uid) return;
                 console.error("Firestore snapshot error:", err);
                 if (cloudReady) {
                   showToast(cloudSyncErrorMessage(err), true);
@@ -2993,6 +3112,7 @@
             if (globalLoader) globalLoader.hidden = true;
             if (appContainer) appContainer.hidden = false;
           } else {
+            data = loadGuestData();
             render();
           }
         });
