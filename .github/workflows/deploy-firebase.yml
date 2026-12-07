@@ -12,7 +12,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Check Firebase credentials
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMART_ATTENDANCE_34968 }}
@@ -21,7 +21,7 @@ jobs:
             echo "::error::Missing GitHub Actions secret FIREBASE_SERVICE_ACCOUNT_SMART_ATTENDANCE_34968. Add the Firebase service account JSON in Settings > Secrets and variables > Actions."
             exit 1
           fi
-      - uses: FirebaseExtended/action-hosting-deploy@v0
+      - uses: FirebaseExtended/action-hosting-deploy@v0.11.0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SMART_ATTENDANCE_34968 }}
