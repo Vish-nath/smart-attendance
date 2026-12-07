@@ -789,9 +789,10 @@
     import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
     import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+    const isFirebaseHosted = location.hostname.endsWith(".web.app") || location.hostname.endsWith(".firebaseapp.com");
     const firebaseConfig = {
       apiKey: "AIzaSyAZckl1Yq_CtUhWhUHzzHr-vai8KiwR8-E",
-      authDomain: "smart-attendance-34968.firebaseapp.com",
+      authDomain: isFirebaseHosted ? location.hostname : "smart-attendance-34968.firebaseapp.com",
       databaseURL: "https://smart-attendance-34968-default-rtdb.firebaseio.com",
       projectId: "smart-attendance-34968",
       storageBucket: "smart-attendance-34968.firebasestorage.app",
@@ -814,11 +815,10 @@
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
       const isMobile = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      // Redirect auth relies on cross-site storage when authDomain is firebaseapp.com.
-      // Firebase Hosting's web.app origin can partition that storage, so use a popup there.
-      const isFirebaseWebApp = location.hostname.endsWith(".web.app");
+      // On Firebase Hosting (.web.app / .firebaseapp.com), authDomain matches location.hostname,
+      // so both popup and redirect flows stay same-origin without cross-site storage partitioning.
       try {
-        if (isMobile && !isFirebaseWebApp) {
+        if (isMobile && !isFirebaseHosted) {
           if (window.showToast) window.showToast("Redirecting to Google Sign-In...");
           await signInWithRedirect(auth, provider);
         } else {
@@ -833,12 +833,8 @@
         if (err.code === "auth/popup-closed-by-user") {
           if (window.showToast) window.showToast("Sign-in cancelled.", true);
         } else if (err.code === "auth/popup-blocked") {
-          if (isFirebaseWebApp) {
-            if (window.showToast) window.showToast("Your browser blocked the sign-in popup. Allow pop-ups for this site, then try again.", true);
-          } else {
-            if (window.showToast) window.showToast("Popup blocked. Trying redirect...", true);
-            await signInWithRedirect(auth, provider);
-          }
+          if (window.showToast) window.showToast("Popup blocked. Trying redirect...", true);
+          await signInWithRedirect(auth, provider);
         } else if (err.code === "auth/unauthorized-domain") {
           if (window.showToast) window.showToast("Domain not authorized in Firebase Console! Please add this domain under Firebase -> Auth -> Settings.", true);
         } else {
@@ -1198,6 +1194,10 @@
         const branch = typeof imported.branch === "string" ? imported.branch : (typeof imported.stream === "string" ? imported.stream : "");
 
         let timetable = imported.timetable;
+        if (timetable && !Array.isArray(timetable) && typeof timetable === "object") {
+          // Firestore cannot store nested arrays, so cloud documents store timetable rows as a map keyed by day index.
+          timetable = DAYS.map((_, idx) => timetable[String(idx)] ?? timetable[idx] ?? Array(7).fill(""));
+        }
         if (!Array.isArray(timetable) || timetable.length !== 6) {
           timetable = DAYS.map(() => Array(7).fill(""));
         } else {
@@ -1221,7 +1221,8 @@
                   date: String(rec.date || todayKey()),
                   subject: String(rec.subject || "").trim().slice(0, 80),
                   slot: safeSlot,
-                  status: status
+                  status: status,
+                  extra: Boolean(rec.extra)
                 };
               }
             }
@@ -2836,35 +2837,78 @@
         const emailSpan = $("#profile-modal-email");
         const nameInput = $("#profile-name-input");
         const semInput = $("#profile-sem-input");
+        const branchInput = $("#profile-branch-input");
 
         if (currentUser) {
           if (avatarImg) avatarImg.src = currentUser.photoURL || "../assets/icon-192.png";
           if (emailSpan) emailSpan.textContent = currentUser.email || currentUser.displayName || "Google User";
           if (nameInput) nameInput.value = data.studentName || currentUser.displayName || "";
           if (semInput) semInput.value = data.semester || "";
+          if (branchInput) branchInput.value = data.branch || "";
         } else {
           if (nameInput) nameInput.value = data.studentName || "";
           if (semInput) semInput.value = data.semester || "";
+          if (branchInput) branchInput.value = data.branch || "";
         }
 
         if (typeof dialog.showModal === "function") dialog.showModal();
+      }
+
+      function serializeDataForFirestore(src, user) {
+        const timetableMap = {};
+        DAYS.forEach((_, idx) => {
+          const dayArr = Array.isArray(src?.timetable?.[idx]) ? src.timetable[idx] : [];
+          timetableMap[String(idx)] = Array.from({ length: 7 }, (_, slotIdx) =>
+            typeof dayArr[slotIdx] === "string" ? dayArr[slotIdx] : ""
+          );
+        });
+        const studentName = src?.studentName || user?.displayName || "";
+        const semester = src?.semester || "";
+        const branch = src?.branch || "";
+        return JSON.parse(JSON.stringify({
+          version: src?.version || 1,
+          studentName,
+          semester,
+          branch,
+          name: studentName,
+          sem: semester,
+          timetable: timetableMap,
+          attendance: src?.attendance || {},
+          extras: src?.extras || {},
+          notified: src?.notified || {},
+          timetableOverrides: src?.timetableOverrides || {},
+          dayOverrides: src?.dayOverrides || {},
+          dayUndo: src?.dayUndo || {},
+          saturdayHolidayClasses: Boolean(src?.saturdayHolidayClasses),
+          email: user?.email || "",
+          photoURL: user?.photoURL || "",
+          uid: user?.uid || "",
+          updatedAt: Date.now()
+        }));
+      }
+
+      function hasAcademicData(src) {
+        if (!src || typeof src !== "object") return false;
+        const hasTimetable = Array.isArray(src.timetable) && src.timetable.some((day) => Array.isArray(day) && day.some((s) => typeof s === "string" && s.trim() !== ""));
+        const hasAttendance = src.attendance && Object.keys(src.attendance).length > 0;
+        const hasExtras = src.extras && Object.keys(src.extras).length > 0;
+        const hasOverrides = (src.dayOverrides && Object.keys(src.dayOverrides).length > 0) ||
+          (src.timetableOverrides && Object.keys(src.timetableOverrides).length > 0);
+        return Boolean(hasTimetable || hasAttendance || hasExtras || hasOverrides);
+      }
+
+      function cloudSyncErrorMessage(err) {
+        if (err && err.code === "permission-denied") {
+          return "You’re signed in, but Firestore denied access. Deploy or publish firestore.rules in Firebase Console.";
+        }
+        return "You’re signed in. Cloud sync is unavailable; your device data is ready.";
       }
 
       async function saveToCloudIfSignedIn() {
         if (!currentUser || !window.firebaseSetDoc || !window.firebaseDb) return;
         try {
           const userDocRef = window.firebaseDoc(window.firebaseDb, "users", currentUser.uid);
-          await window.firebaseSetDoc(userDocRef, {
-            ...data,
-            name: data.studentName || currentUser.displayName || "",
-            sem: data.semester || "",
-            studentName: data.studentName || currentUser.displayName || "",
-            semester: data.semester || "",
-            email: currentUser.email || "",
-            photoURL: currentUser.photoURL || "",
-            uid: currentUser.uid,
-            updatedAt: Date.now()
-          }, { merge: true });
+          await window.firebaseSetDoc(userDocRef, serializeDataForFirestore(data, currentUser), { merge: true });
         } catch (err) {
           console.error("Failed to sync to Firebase Cloud:", err);
         }
@@ -2897,6 +2941,7 @@
             if (appContainer) appContainer.hidden = false;
 
             const userDocRef = window.firebaseDoc(window.firebaseDb, "users", user.uid);
+            let cloudReady = false;
 
             try {
               const snap = await window.firebaseGetDoc(userDocRef);
@@ -2905,24 +2950,22 @@
                 if (cloudData && typeof cloudData === "object") {
                   const normalized = normalizeBackupData(cloudData);
                   if (normalized) {
-                    data = normalized;
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                    if (hasAcademicData(normalized) || !hasAcademicData(data)) {
+                      data = normalized;
+                      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                    } else {
+                      await window.firebaseSetDoc(userDocRef, serializeDataForFirestore(data, user), { merge: true });
+                    }
                   }
                 }
               } else {
-                await window.firebaseSetDoc(userDocRef, {
-                  ...data,
-                  name: user.displayName || "",
-                  email: user.email || "",
-                  photoURL: user.photoURL || "",
-                  uid: user.uid,
-                  updatedAt: Date.now()
-                }, { merge: true });
+                await window.firebaseSetDoc(userDocRef, serializeDataForFirestore(data, user), { merge: true });
                 showToast(`Cloud storage initialized for ${user.displayName || user.email}!`);
               }
+              cloudReady = true;
             } catch (err) {
               console.error("Cloud fetch error:", err);
-              showToast("You’re signed in. Cloud sync is unavailable; your device data is ready.", true);
+              showToast(cloudSyncErrorMessage(err), true);
             }
 
             try {
@@ -2931,7 +2974,7 @@
                   const cloudData = docSnap.data();
                   if (cloudData && typeof cloudData === "object") {
                     const normalized = normalizeBackupData(cloudData);
-                    if (normalized && JSON.stringify(normalized) !== JSON.stringify(data)) {
+                    if (normalized && JSON.stringify(normalized) !== JSON.stringify(data) && (hasAcademicData(normalized) || !hasAcademicData(data))) {
                       data = normalized;
                       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
                       render();
@@ -2940,7 +2983,9 @@
                 }
               }, (err) => {
                 console.error("Firestore snapshot error:", err);
-                showToast("Cloud sync is unavailable right now. Your device data is ready.", true);
+                if (cloudReady) {
+                  showToast(cloudSyncErrorMessage(err), true);
+                }
               });
             } catch (err) { console.error("Cloud listener setup error:", err); }
 

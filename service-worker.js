@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "classmate-shell-v10";
+const CACHE_NAME = "classmate-shell-v11";
 const APP_PATH = "app/index.html";
 const ASSETS = [
   `./${APP_PATH}`,
@@ -29,10 +29,10 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET" || new URL(event.request.url).origin !== self.location.origin) return;
+  const requestUrl = new URL(event.request.url);
+  if (event.request.method !== "GET" || requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith("/__/")) return;
   // Always check the network first and never cache the HTML shell. This keeps hosted
   // deployments current while preserving cached static assets for offline use.
-  const requestUrl = new URL(event.request.url);
   const isHtml = event.request.mode === "navigate" || requestUrl.pathname.endsWith(".html") || requestUrl.pathname.endsWith("/");
   event.respondWith(
     fetch(event.request).then((response) => {
