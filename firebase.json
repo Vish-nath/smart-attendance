@@ -4,40 +4,5 @@
     "location": "asia-south1",
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
-  },
-  "hosting": {
-    "public": ".",
-    "headers": [
-      {
-        "source": "**/*.html",
-        "headers": [
-          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
-        ]
-      },
-      {
-        "source": "**/service-worker.js",
-        "headers": [
-          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
-        ]
-      }
-    ],
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "**/node_modules/**",
-      "mobile/**",
-      "backend/**",
-      ".artifacts/**",
-      ".gradle/**",
-      "build/**",
-      "**/*.exe",
-      "**/*.bat",
-      "**/*.apk",
-      "**/*.aab",
-      "**/*.jar",
-      "**/*.sh",
-      "gradlew",
-      "gradlew.bat"
-    ]
   }
 }
