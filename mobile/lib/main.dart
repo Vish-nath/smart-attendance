@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 
@@ -92,7 +93,14 @@ class _ClassmateHomeState extends State<ClassmateHome> {
   @override
   void initState() {
     super.initState();
-    _controller = WebViewController()
+    late final PlatformWebViewControllerCreationParams params;
+    if (WebViewPlatform.instance is AndroidWebViewPlatform) {
+      params = AndroidWebViewControllerCreationParams();
+    } else {
+      params = const PlatformWebViewControllerCreationParams();
+    }
+
+    _controller = WebViewController.fromPlatformCreationParams(params)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xfff6f7fb))
       ..addJavaScriptChannel(
@@ -123,6 +131,22 @@ class _ClassmateHomeState extends State<ClassmateHome> {
           },
         ),
       );
+
+    if (_controller.platform is AndroidWebViewController) {
+      AndroidWebViewController.enableDebugging(true);
+      (_controller.platform as AndroidWebViewController)
+          .setOnShowFileSelector((FileSelectorParams params) async {
+        final result = await FilePicker.pickFiles(
+          type: FileType.image,
+          allowMultiple: false,
+        );
+        if (result != null && result.files.isNotEmpty) {
+          return [result.files.single.path!];
+        }
+        return [];
+      });
+    }
+
     activeWebController = _controller;
     unawaited(_loadApp());
   }

@@ -175,6 +175,15 @@
       object-fit: cover;
       border: 1px solid var(--line);
     }
+    .native-app .app-shell::before {
+      animation: none !important;
+      background-image: none !important;
+      background: var(--bg) !important;
+    }
+    .native-app .sidebar, .native-app .top-nav .nav-link, .native-app dialog, .native-app .user-profile-badge {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
     .button, .icon-button, .nav-link, .alert-card, .calendar-day, .day-tab {
       transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .2s cubic-bezier(0.2, 0.8, 0.4, 1);
       transform: translateZ(0);
@@ -3126,6 +3135,11 @@
       checkReminders(false);
       initFirebaseCloudSync();
       window.setInterval(() => checkReminders(), 30 * 1000);
+
+      const isMobileApp = !!window.ClassmateNative;
+      if (isMobileApp) {
+        document.documentElement.classList.add("native-app");
+      }
 
       const chatContainer = $(".chat-fab-container");
       const chatFabBtn = $("#chat-fab");
