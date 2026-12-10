@@ -138,10 +138,10 @@ class _ClassmateHomeState extends State<ClassmateHome> {
           .setOnShowFileSelector((FileSelectorParams params) async {
         final result = await FilePicker.pickFiles(
           type: FileType.image,
-          allowMultiple: false,
         );
-        if (result != null && result.files.isNotEmpty) {
-          return [result.files.single.path!];
+        if (result != null && result.isNotEmpty) {
+          final path = result.first.path;
+          if (path != null) return [path];
         }
         return [];
       });
