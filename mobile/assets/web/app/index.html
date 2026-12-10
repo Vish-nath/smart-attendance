@@ -175,6 +175,15 @@
       object-fit: cover;
       border: 1px solid var(--line);
     }
+    .native-app .app-shell::before {
+      animation: none !important;
+      background-image: none !important;
+      background: var(--bg) !important;
+    }
+    .native-app .sidebar, .native-app .top-nav .nav-link, .native-app dialog, .native-app .user-profile-badge {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
     .button, .icon-button, .nav-link, .alert-card, .calendar-day, .day-tab {
       transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .2s cubic-bezier(0.2, 0.8, 0.4, 1);
       transform: translateZ(0);
@@ -885,7 +894,6 @@
             <div id="google-auth-container">
               <button class="button soft" type="button" data-action="google-signin" aria-label="Sign in with Google to sync your data">☁ Sign in to sync</button>
             </div>
-            <button class="button soft" type="button" data-action="extra-open">＋ Extra class</button>
             <button class="button report-bug-btn" type="button" data-action="report-open">
               <span>✉ Report a bug</span>
               <span class="sleeping-cat-container" title="Shh... sleeping cat">
@@ -909,7 +917,6 @@
                 </span>
               </span>
             </button>
-            <button class="icon-button" type="button" data-action="enable-notifications" aria-label="Enable notifications" title="Enable notification bar alerts">🔔</button>
             <button class="icon-button theme-toggle" type="button" data-action="theme-toggle" aria-label="Switch to dark theme" title="Switch to dark theme"><span aria-hidden="true">☾</span></button>
           </div>
         </div>
@@ -1589,7 +1596,7 @@
         const stats = subjectStats();
         const holiday = isHoliday(selectedDate);
         const wholeDayStatus = data.dayOverrides?.[selectedDate] || "";
-        return `${pageIntro("Mark each class as present, absent or cancelled. Cancelled classes are excluded from your attendance calculation.")}
+        return `${pageIntro("")}
           <div class="date-toolbar"><div><h2>${esc(humanDate(selectedDate))}</h2><p class="card-subtitle">${holiday ? "Holiday · no regular classes" : "Daily class record"}</p></div>${renderCustomDatePicker("attendance-date-picker", selectedDate, "attendance-date", 'aria-label="Choose attendance date"')}</div>
           <section class="card"><div class="card-head"><div><h2>Classes for this date</h2><p class="card-subtitle">Timings are fixed; only subject names can be changed.</p></div><button class="button small soft" type="button" data-action="extra-open" data-date="${selectedDate}">＋ Extra class</button></div>
             ${classes.length ? `<div class="class-actions" style="justify-content:flex-start;margin-bottom:14px"><button class="button small danger" type="button" data-action="whole-day" data-status="absent" data-date="${selectedDate}">Mark whole day absent</button><button class="button small" type="button" data-action="whole-day" data-status="cancelled" data-date="${selectedDate}">Cancel whole day</button>${wholeDayStatus ? `<button class="button small soft" type="button" data-action="whole-day" data-status="clear" data-date="${selectedDate}">Undo whole-day action</button>` : ""}</div>` : ""}
@@ -1610,7 +1617,7 @@
           <label class="sr-only" for="subject-${index}">${DAYS[day]} period ${index + 1} subject</label>
           <input id="subject-${index}" class="subject-entry" type="text" maxlength="80" value="${esc(values[index])}" placeholder="Add subject name" data-slot="${index}" autocomplete="off">
         </div>`).join("");
-        return `${pageIntro("Enter subject names for each day. Period timings follow your reference timetable and cannot be changed.")}
+        return `${pageIntro("")}
           <div class="day-tabs" role="group" aria-label="Choose a weekday">${tabs}</div>
           <section class="card"><div class="card-head"><div><h2>${DAYS[day]}</h2><p class="card-subtitle">Add a subject or leave the period empty.</p></div><span class="status-pill brand">7 fixed periods</span></div>
             <div class="date-toolbar"><label for="copy-target">Copy this timetable to</label><select id="copy-target">${DAYS.map((name,index)=>`<option value="${index}" ${index===(day===0?1:0)?"selected":""}>${name}</option>`).join("")}</select><button class="button small soft" type="button" data-action="copy-timetable" data-source="${day}" data-target="${day===0?1:0}">Copy</button></div>
@@ -1671,7 +1678,7 @@
       }
 
       function calendarPage() {
-        return `${pageIntro("Your calendar and holiday rules work offline. Sundays and the 1st and 3rd Saturdays are marked as holidays.")}${monthCalendar()}`;
+        return `${pageIntro("")}${monthCalendar()}`;
       }
 
       function reminderPrompts() {
@@ -3128,6 +3135,11 @@
       checkReminders(false);
       initFirebaseCloudSync();
       window.setInterval(() => checkReminders(), 30 * 1000);
+
+      const isMobileApp = !!window.ClassmateNative;
+      if (isMobileApp) {
+        document.documentElement.classList.add("native-app");
+      }
 
       const chatContainer = $(".chat-fab-container");
       const chatFabBtn = $("#chat-fab");
