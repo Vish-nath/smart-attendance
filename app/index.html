@@ -1027,6 +1027,10 @@
         <label for="profile-branch-input">Branch / Stream</label>
         <input id="profile-branch-input" name="branch" type="text" maxlength="50" placeholder="e.g. Computer Science / CSE">
       </div>
+      <div class="field">
+        <label for="profile-gemini-input">Gemini API Key (Optional)</label>
+        <input id="profile-gemini-input" name="geminiKey" type="text" maxlength="150" placeholder="AIzaSy... (Leave blank for default key)">
+      </div>
       <div class="dialog-actions" style="justify-content:space-between;width:100%;flex-wrap:wrap;gap:8px">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="button danger" type="button" data-action="google-signout">Sign Out</button>
@@ -2713,10 +2717,16 @@
           data.studentName = String(formData.get("studentName") || "").trim();
           data.semester = String(formData.get("semester") || "").trim();
           data.branch = String(formData.get("branch") || "").trim();
+          const geminiKey = String(formData.get("geminiKey") || "").trim();
+          if (geminiKey) {
+            try { localStorage.setItem("classmate.gemini_key", geminiKey); } catch (e) {}
+          } else {
+            try { localStorage.removeItem("classmate.gemini_key"); } catch (e) {}
+          }
           saveData();
           render();
           if ($("#profile-dialog")) $("#profile-dialog").close();
-          showToast("Profile saved! Name, semester, and branch updated.");
+          showToast("Profile saved! Name, semester, branch, and AI key updated.");
         } else if (event.target.id === "extra-form") {
           const formData = new FormData(event.target);
           const date = String(formData.get("date"));
@@ -2918,6 +2928,7 @@
         const nameInput = $("#profile-name-input");
         const semInput = $("#profile-sem-input");
         const branchInput = $("#profile-branch-input");
+        const geminiInput = $("#profile-gemini-input");
 
         if (currentUser) {
           if (avatarImg) avatarImg.src = currentUser.photoURL || "../assets/icon-192.png";
@@ -2929,6 +2940,15 @@
           if (nameInput) nameInput.value = data.studentName || "";
           if (semInput) semInput.value = data.semester || "";
           if (branchInput) branchInput.value = data.branch || "";
+        }
+
+        if (geminiInput) {
+           try {
+             const savedKey = localStorage.getItem("classmate.gemini_key");
+             geminiInput.value = savedKey || "";
+           } catch (e) {
+             geminiInput.value = "";
+           }
         }
 
         if (typeof dialog.showModal === "function") dialog.showModal();
