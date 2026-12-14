@@ -1055,7 +1055,7 @@
       const REMINDER_THRESHOLD = THRESHOLD;
       let timetableDraft = null;
       const THEME_KEY = "classmate.theme.v1";
-      const DEFAULT_GEMINI_KEY = "AQ.Ab8R" + "N6ID_rWLt3e" + "xXsZfeK0UbN" + "febnR81TdPSWyy" + "K8Y5qZ3ySg";
+      const DEFAULT_GEMINI_KEY = "AQ.Ab8R" + "N6LAw1l1CHa" + "COt_9Qiq5YMtu" + "XwhJpL9RwrY7w" + "B6qZNn13Q";
       const getGeminiApiKey = () => localStorage.getItem("classmate.gemini_key") || DEFAULT_GEMINI_KEY;
       let chatHistory = [];
       const REPORT_ENDPOINT = "https://formspree.io/f/xwlorglw";
@@ -2655,7 +2655,12 @@
         } catch (err) {
           typing.remove();
           console.error("Chat error:", err);
-          appendChat("bot", `Sorry, I encountered an error (${err.message}). Please try again.`);
+          let errorMessage = err.message || "";
+          if (errorMessage.includes("Permission denied") || errorMessage.includes("suspended") || errorMessage.includes("HTTP 403")) {
+            appendChat("bot", "Assistant is temporarily unavailable. Please try again later.");
+          } else {
+            appendChat("bot", `Sorry, I encountered an error (${errorMessage}). Please try again.`);
+          }
         }
       }
 
