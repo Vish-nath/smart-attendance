@@ -1202,6 +1202,25 @@
       const esc = (value) => String(value).replace(/[&<>"']/g, (char) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       })[char]);
+      const SUBJECT_CODE_BY_SHORT_NUMBER = {
+        1: "BCS501",
+        2: "BCS502",
+        3: "BCS503",
+        4: "BCSL504",
+        5: "BCS515",
+        6: "BCS586",
+        7: "BRMK557",
+        8: "BCS508",
+        9: "BNSK559/BPEK559/BYOK559"
+      };
+      function canonicalSubjectCode(raw) {
+        if (typeof raw !== "string") return "";
+        const clean = raw.trim();
+        const match = clean.match(/^(\d{1,2})\s*[LPT](?:\s*\([^)]*\))*$/i);
+        if (match && SUBJECT_CODE_BY_SHORT_NUMBER[Number(match[1])]) return SUBJECT_CODE_BY_SHORT_NUMBER[Number(match[1])];
+        const officialCodeMatch = clean.match(/^((?:BCS501|BCS502|BCS503|BCSL504|BCS515|BCS586|BRMK557|BCS508|BNSK559|BPEK559|BYOK559)(?:\s*\/\s*(?:BCS501|BCS502|BCS503|BCSL504|BCS515|BCS586|BRMK557|BCS508|BNSK559|BPEK559|BYOK559))*)(?:\s*\([^)]*\))*$/i);
+        return officialCodeMatch ? officialCodeMatch[1].replace(/\s*\/\s*/g, "/").toUpperCase() : clean;
+      }
       const pad = (value) => String(value).padStart(2, "0");
       const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
       const todayKey = () => dateKey(new Date());
@@ -1244,11 +1263,11 @@
           branch: "CSE",
           section: "C",
           timetable: [
-            ["4P", "4P", "1L", "3L", "", "", ""],
-            ["5L", "3L", "7L", "8L", "6P", "6P", ""],
-            ["", "", "1L", "2L", "", "", ""],
-            ["", "1L", "2L", "7L", "3T", "5L", ""],
-            ["2P", "2P", "3L", "5L", "2L", "", ""],
+            ["BCSL504", "BCSL504", "BCS501", "BCS503", "", "", ""],
+            ["BCS515", "BCS503", "BRMK557", "BCS508", "BCS586", "BCS586", ""],
+            ["", "", "BCS501", "BCS502", "", "", ""],
+            ["", "BCS501", "BCS502", "BRMK557", "BCS503", "BCS515", ""],
+            ["BCS502", "BCS502", "BCS503", "BCS515", "BCS502", "", ""],
             ["", "", "", "", "", "", ""]
           ]
         },
@@ -1433,7 +1452,7 @@
         } else {
           timetable = timetable.map((dayArr) => {
             if (!Array.isArray(dayArr)) return Array(7).fill("");
-            const cleanDay = dayArr.slice(0, 7).map((s) => typeof s === "string" ? s.trim().slice(0, 80) : "");
+            const cleanDay = dayArr.slice(0, 7).map((s) => typeof s === "string" ? canonicalSubjectCode(s.trim().slice(0, 80)) : "");
             while (cleanDay.length < 7) cleanDay.push("");
             return cleanDay;
           });
@@ -1449,7 +1468,7 @@
                 const safeSlot = Number.isInteger(slot) && slot >= 0 && slot < 7 ? slot : 0;
                 attendance[id] = {
                   date: String(rec.date || todayKey()),
-                  subject: String(rec.subject || "").trim().slice(0, 80),
+                  subject: canonicalSubjectCode(String(rec.subject || "").trim().slice(0, 80)),
                   slot: safeSlot,
                   status: status,
                   extra: Boolean(rec.extra)
@@ -1470,7 +1489,7 @@
                 return {
                   id: String(item.id || `extra:${dateKey}:${safeSlot}:${Date.now().toString(36)}`),
                   slot: safeSlot,
-                  subject: String(item.subject || "").trim().slice(0, 80)
+                  subject: canonicalSubjectCode(String(item.subject || "").trim().slice(0, 80))
                 };
               }).filter(Boolean);
               if (cleanItems.length > 0) {
@@ -1652,7 +1671,7 @@
         const map = new Map();
         const register = (raw) => {
           if (!raw || typeof raw !== "string") return;
-          const clean = raw.trim();
+          const clean = canonicalSubjectCode(raw);
           if (!clean) return;
           const key = clean.toLowerCase();
           if (!map.has(key)) {
@@ -1667,7 +1686,7 @@
 
       function canonicalSubjectName(raw) {
         if (!raw || typeof raw !== "string") return "";
-        const clean = raw.trim();
+        const clean = canonicalSubjectCode(raw);
         if (!clean) return "";
         const map = getCanonicalSubjectMap();
         return map.get(clean.toLowerCase()) || clean;
@@ -1685,7 +1704,7 @@
 
         Object.values(data.attendance).forEach((record) => {
           if (!record || !record.subject || (record.status !== "present" && record.status !== "absent")) return;
-          const key = record.subject.trim().toLowerCase();
+          const key = canonicalSubjectCode(record.subject).toLowerCase();
           if (!stats.has(key)) {
             const displayName = keyToNameMap.get(key) || record.subject.trim();
             stats.set(key, { subject: displayName, attended: 0, held: 0 });
@@ -2902,7 +2921,7 @@
           let promptStr = `User request: ${text || "Process this image"}\n\nCurrent timetable (6 days Mon-Sat, 7 periods each):\n${currentTimetableStr}\n\nDays: ${DAYS.join(', ')}\nPeriods: ${PERIODS.map(p => p.start + '-' + p.end).join(', ')}`;
 
           if (hasImage) {
-             promptStr = `Import the complete timetable from the attached image. Inspect all six day rows and every scheduled cell. Extract ALL subjects, classes, labs, tutorials, activities, and other entries; do not restrict extraction to 1L/2L or any other codes. Preserve each printed cell label exactly, including codes and parenthetical room/group text (for example, 5L(506)); use the legend to help read entries and never omit a scheduled cell. The app stores Monday-Saturday as six rows of seven teaching periods: 08:55-09:50, 09:50-10:45, 11:05-12:00, 12:00-13:00, 14:00-14:55, 14:55-15:50, 15:50-16:45. Match cells by printed times, skipping tea and lunch break columns. Repeat a label in both slots when the printed cell spans two teaching periods. Use an empty string for blank cells and cells marked - (do not write the dash). This full timetable image is the source of truth: return a complete replacement 6-by-7 timetable and leave no old values in image cells that are blank. Keep Monday-Saturday and period order.\n\n${promptStr}`;
+             promptStr = `Import the complete timetable from the attached image. Inspect all six day rows and every scheduled cell. Extract ALL subjects, classes, labs, tutorials, activities, and other entries; do not restrict extraction to 1L/2L or any other codes. Map timetable course short codes to official subject codes: 1L/1P/1T=BCS501; 2L/2P/2T=BCS502; 3L/3P/3T=BCS503; 4L/4P/4T=BCSL504; 5L/5P/5T=BCS515; 6L/6P/6T=BCS586; 7L/7P/7T=BRMK557; 8L/8P/8T=BCS508; 9L/9P/9T=BNSK559/BPEK559/BYOK559. Ignore room/group text in parentheses, so 1L(506) and 1L(415) both become BCS501. Use official subject codes only in course cells, never short codes or subject names. For non-subject schedule items 10-14, preserve their printed numeric identifier because the legend provides no official subject code. Use the legend to read entries and never omit a scheduled cell. The app stores Monday-Saturday as six rows of seven teaching periods: 08:55-09:50, 09:50-10:45, 11:05-12:00, 12:00-13:00, 14:00-14:55, 14:55-15:50, 15:50-16:45. Match cells by printed times, skipping tea and lunch break columns. Repeat a label in both slots when the printed cell spans two teaching periods. Use an empty string for blank cells and cells marked - (do not write the dash). This full timetable image is the source of truth: return a complete replacement 6-by-7 timetable and leave no old values in image cells that are blank. Keep Monday-Saturday and period order.\n\n${promptStr}`;
           }
 
           const userParts = [{ text: promptStr }];
@@ -2918,7 +2937,7 @@
             system_instruction: {
               parts: [
                 {
-                  text: "You are a careful timetable assistant. Follow the user's request and use the attached timetable image as the source of truth when present. For an image import, transcribe every scheduled class and activity across every day and period; never limit extraction to particular course codes. Preserve printed labels and codes, and represent each day as exactly seven teaching-period strings. Respond ONLY with a valid JSON object containing 'message' (a concise summary) and, when there are timetable changes, 'timetable' (the complete updated 6x7 array of strings)."
+                  text: "You are a careful timetable assistant. Follow the user's request and use the attached timetable image as the source of truth when present. For an image import, transcribe every scheduled class and activity across every day and period; never limit extraction to particular course codes. Convert each known course short code to its official subject code, omit room/group suffixes, and use official codes instead of short codes or subject names. Represent each day as exactly seven teaching-period strings. Respond ONLY with a valid JSON object containing 'message' (a concise summary) and, when there are timetable changes, 'timetable' (the complete updated 6x7 array of strings)."
                 }
               ]
             },
@@ -2973,7 +2992,7 @@
             if (!validTimetable) throw new Error("Gemini returned an unreadable timetable response. Try a clearer image.");
           }
           if (Array.isArray(replyObj.timetable) && JSON.stringify(replyObj.timetable) !== currentTimetableStr) {
-            proposed = replyObj.timetable.map((day) => day.map((subject) => subject.trim()));
+            proposed = replyObj.timetable.map((day) => day.map((subject) => canonicalSubjectCode(subject.trim())));
             if (location.hash !== "#timetable") location.hash = "#timetable";
           }
           appendChat("bot", replyObj.message, proposed);
