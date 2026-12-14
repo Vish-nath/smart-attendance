@@ -14,26 +14,31 @@
   <style>
     :root {
       color-scheme: light;
-      --bg: #e6f0ff;
-      --surface: #ffffff;
-      --surface-muted: #f0f2f7;
-      --surface-frosted: rgba(255, 255, 255, 0.65);
-      --ink: #192238;
-      --muted: #68728a;
-      --line: rgba(228, 231, 239, 0.8);
-      --brand: #4a56d2;
-      --brand-soft: #eceeff;
-      --green: #18794e;
-      --green-soft: #e6f5ee;
-      --amber: #946200;
-      --amber-soft: #fff3d4;
+      --bg: #ecf1fb;
+      --surface: rgba(255, 255, 255, 0.92);
+      --surface-muted: rgba(235, 240, 250, 0.85);
+      --surface-frosted: rgba(255, 255, 255, 0.72);
+      --surface-glass-strong: rgba(255, 255, 255, 0.88);
+      --border-glass: rgba(148, 163, 184, 0.34);
+      --border-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+      --ink: #141c31;
+      --muted: #5d6882;
+      --line: rgba(203, 213, 225, 0.72);
+      --brand: #4450d0;
+      --brand-2: #6346d9;
+      --brand-soft: rgba(68, 80, 208, 0.11);
+      --green: #137349;
+      --green-soft: rgba(19, 115, 73, 0.12);
+      --amber: #8f5c00;
+      --amber-soft: rgba(217, 145, 0, 0.14);
       --red: #b42332;
-      --red-soft: #fdebed;
-      --shadow: 0 8px 30px rgb(34 45 77 / 8%);
-      --mesh-bg-1: color-mix(in srgb, var(--brand) 10%, transparent);
-      --mesh-bg-2: color-mix(in srgb, var(--green) 9%, transparent);
-      --mesh-bg-3: color-mix(in srgb, var(--amber) 8%, transparent);
-      --mesh-bg-4: color-mix(in srgb, var(--brand) 8%, transparent);
+      --red-soft: rgba(180, 35, 50, 0.12);
+      --shadow: 0 10px 30px -10px rgb(20 30 62 / 11%), 0 2px 6px rgb(20 30 62 / 4%);
+      --grid-dot: rgba(74, 86, 210, 0.075);
+      --mesh-bg-1: color-mix(in srgb, var(--brand) 14%, transparent);
+      --mesh-bg-2: color-mix(in srgb, var(--green) 11%, transparent);
+      --mesh-bg-3: color-mix(in srgb, var(--amber) 9%, transparent);
+      --mesh-bg-4: color-mix(in srgb, var(--brand-2) 11%, transparent);
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       color: var(--ink);
       background: var(--bg);
@@ -41,50 +46,60 @@
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
         color-scheme: dark;
-        --bg: #091324;
-        --surface: #191f30;
-        --surface-muted: #222a3d;
-        --surface-frosted: rgba(25, 31, 48, 0.65);
-        --ink: #edf0fb;
-        --muted: #a4acc0;
-        --line: rgba(48, 56, 75, 0.8);
-        --brand: #a9aeff;
-        --brand-soft: #292b50;
-        --green: #79d6a5;
-        --green-soft: #183729;
+        --bg: #070e1d;
+        --surface: rgba(21, 28, 46, 0.9);
+        --surface-muted: rgba(31, 40, 64, 0.82);
+        --surface-frosted: rgba(17, 24, 42, 0.72);
+        --surface-glass-strong: rgba(21, 29, 49, 0.88);
+        --border-glass: rgba(148, 163, 184, 0.2);
+        --border-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+        --ink: #edf1fc;
+        --muted: #9fa9c2;
+        --line: rgba(56, 68, 94, 0.68);
+        --brand: #9ea6ff;
+        --brand-2: #b894ff;
+        --brand-soft: rgba(158, 166, 255, 0.15);
+        --green: #6ad9a0;
+        --green-soft: rgba(106, 217, 160, 0.14);
         --amber: #ffd16a;
-        --amber-soft: #3b3018;
+        --amber-soft: rgba(255, 209, 106, 0.15);
         --red: #ff9aa4;
-        --red-soft: #40232a;
-        --shadow: 0 8px 30px rgb(0 0 0 / 25%);
-        --mesh-bg-1: color-mix(in srgb, var(--brand) 18%, transparent);
-        --mesh-bg-2: color-mix(in srgb, var(--green) 14%, transparent);
+        --red-soft: rgba(255, 154, 164, 0.15);
+        --shadow: 0 14px 36px -12px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 22%);
+        --grid-dot: rgba(158, 166, 255, 0.08);
+        --mesh-bg-1: color-mix(in srgb, var(--brand) 22%, transparent);
+        --mesh-bg-2: color-mix(in srgb, var(--green) 15%, transparent);
         --mesh-bg-3: color-mix(in srgb, var(--amber) 12%, transparent);
-        --mesh-bg-4: color-mix(in srgb, var(--brand) 14%, transparent);
+        --mesh-bg-4: color-mix(in srgb, var(--brand-2) 18%, transparent);
       }
     }
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --bg: #091324;
-      --surface: #191f30;
-      --surface-muted: #222a3d;
-      --surface-frosted: rgba(25, 31, 48, 0.65);
-      --ink: #edf0fb;
-      --muted: #a4acc0;
-      --line: rgba(48, 56, 75, 0.8);
-      --brand: #a9aeff;
-      --brand-soft: #292b50;
-      --green: #79d6a5;
-      --green-soft: #183729;
+      --bg: #070e1d;
+      --surface: rgba(21, 28, 46, 0.9);
+      --surface-muted: rgba(31, 40, 64, 0.82);
+      --surface-frosted: rgba(17, 24, 42, 0.72);
+      --surface-glass-strong: rgba(21, 29, 49, 0.88);
+      --border-glass: rgba(148, 163, 184, 0.2);
+      --border-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      --ink: #edf1fc;
+      --muted: #9fa9c2;
+      --line: rgba(56, 68, 94, 0.68);
+      --brand: #9ea6ff;
+      --brand-2: #b894ff;
+      --brand-soft: rgba(158, 166, 255, 0.15);
+      --green: #6ad9a0;
+      --green-soft: rgba(106, 217, 160, 0.14);
       --amber: #ffd16a;
-      --amber-soft: #3b3018;
+      --amber-soft: rgba(255, 209, 106, 0.15);
       --red: #ff9aa4;
-      --red-soft: #40232a;
-      --shadow: 0 8px 30px rgb(0 0 0 / 25%);
-      --mesh-bg-1: color-mix(in srgb, var(--brand) 18%, transparent);
-      --mesh-bg-2: color-mix(in srgb, var(--green) 14%, transparent);
+      --red-soft: rgba(255, 154, 164, 0.15);
+      --shadow: 0 14px 36px -12px rgb(0 0 0 / 45%), 0 2px 8px rgb(0 0 0 / 22%);
+      --grid-dot: rgba(158, 166, 255, 0.08);
+      --mesh-bg-1: color-mix(in srgb, var(--brand) 22%, transparent);
+      --mesh-bg-2: color-mix(in srgb, var(--green) 15%, transparent);
       --mesh-bg-3: color-mix(in srgb, var(--amber) 12%, transparent);
-      --mesh-bg-4: color-mix(in srgb, var(--brand) 14%, transparent);
+      --mesh-bg-4: color-mix(in srgb, var(--brand-2) 18%, transparent);
     }
     :root[data-theme="light"] { color-scheme: light; }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -135,17 +150,28 @@
       left: -15vw;
       width: 130vw;
       height: 130vh;
-      z-index: -1;
+      z-index: -2;
       pointer-events: none;
       background-image:
-        radial-gradient(circle at 20% 30%, var(--mesh-bg-1) 0%, transparent 55%),
-        radial-gradient(circle at 80% 25%, var(--mesh-bg-2) 0%, transparent 55%),
-        radial-gradient(circle at 40% 80%, var(--mesh-bg-3) 0%, transparent 55%),
-        radial-gradient(circle at 85% 75%, var(--mesh-bg-4) 0%, transparent 60%);
+        radial-gradient(circle at 18% 24%, var(--mesh-bg-1) 0%, transparent 52%),
+        radial-gradient(circle at 82% 20%, var(--mesh-bg-2) 0%, transparent 50%),
+        radial-gradient(circle at 38% 82%, var(--mesh-bg-3) 0%, transparent 52%),
+        radial-gradient(circle at 86% 78%, var(--mesh-bg-4) 0%, transparent 56%);
       will-change: transform;
       transform: translate3d(0, 0, 0);
-      animation: mesh-drift 35s ease-in-out infinite;
+      animation: mesh-drift 34s ease-in-out infinite;
       transition: opacity 0.2s ease;
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 35%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 35%, transparent 100%);
     }
 
     .user-profile-badge {
@@ -153,34 +179,40 @@
       align-items: center;
       gap: 7px;
       padding: 4px 12px 4px 5px;
-      border: 1.5px solid var(--brand);
+      border: 1px solid color-mix(in srgb, var(--brand) 48%, var(--border-glass));
       border-radius: 99px;
-      background: var(--surface);
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       cursor: pointer;
       font-size: 12px;
       font-weight: 700;
       color: var(--ink);
-      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      box-shadow: var(--border-highlight), 0 2px 10px rgb(20 30 62 / 8%);
       transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
     }
     .user-profile-badge:hover {
-      transform: scale(1.03);
+      transform: translateY(-1px);
       border-color: var(--brand);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.14);
+      box-shadow: var(--border-highlight), 0 6px 16px rgb(20 30 62 / 14%);
     }
     .user-avatar {
       width: 28px;
       height: 28px;
       border-radius: 50%;
       object-fit: cover;
-      border: 1px solid var(--line);
+      border: 1px solid var(--border-glass);
     }
-    .native-app .app-shell::before {
+    .native-app body::before,
+    body.native-app::before {
       animation: none !important;
       background-image: none !important;
       background: var(--bg) !important;
     }
-    .native-app .sidebar, .native-app .top-nav .nav-link, .native-app dialog, .native-app .user-profile-badge {
+    body.native-app::after {
+      display: none !important;
+    }
+    .native-app .sidebar, .native-app .topbar, .native-app .card, .native-app .top-nav .nav-link, .native-app dialog, .native-app .user-profile-badge, .native-app .toast {
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
     }
@@ -264,26 +296,56 @@
     .nav-badge { margin-left: auto; color: var(--brand); font-size: 11px; }
     .sidebar-note { margin-top: auto; padding: 14px 12px; border: 1px solid var(--line); border-radius: 13px; color: var(--muted); font-size: 12px; }
     .sidebar-note strong { display: block; margin-bottom: 4px; color: var(--ink); font-size: 12px; }
-    main { width: min(1120px, 100%); margin: 0 auto; padding: 24px clamp(22px, 4vw, 54px) 60px; }
-    .topbar { display: grid; gap: 17px; margin-bottom: 26px; }
+    main { width: min(1140px, 100%); margin: 0 auto; padding: 22px clamp(16px, 4vw, 48px) 64px; }
+    .topbar {
+      display: grid;
+      gap: 14px;
+      margin-bottom: 24px;
+      padding: 16px 20px;
+      border: 1px solid var(--border-glass);
+      border-radius: 20px;
+      background: var(--surface-frosted);
+      backdrop-filter: blur(16px) saturate(145%);
+      -webkit-backdrop-filter: blur(16px) saturate(145%);
+      box-shadow: var(--border-highlight), var(--shadow);
+    }
     .topbar-main { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-    .top-nav { display: flex; min-width: 0; gap: 5px; overflow-x: auto; padding: 0 0 10px; border-bottom: 1px solid var(--line); scrollbar-width: none; -ms-overflow-style: none; }
+    .top-nav {
+      display: flex;
+      min-width: 0;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 5px;
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      background: var(--surface-muted);
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
     .top-nav::-webkit-scrollbar { display: none; }
-    .top-nav .nav-link { min-height: 40px; flex: 0 0 auto; padding: 0 13px; }
     .top-nav .nav-link {
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      min-height: 38px;
+      flex: 0 0 auto;
+      padding: 0 14px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+    }
+    .top-nav .nav-link[aria-current="page"] {
+      background: var(--surface-glass-strong);
+      border-color: var(--border-glass);
+      color: var(--brand);
+      box-shadow: var(--border-highlight), 0 2px 8px rgb(20 30 62 / 8%);
     }
     .theme-toggle { min-width: 40px; padding: 8px; overflow: hidden; }
     .theme-toggle span { display: inline-block; font-size: 16px; transition: transform .3s ease; }
     .theme-toggle:active span { transform: rotate(45deg) scale(.8); }
-    .eyebrow { color: var(--muted); font-size: 12px; font-weight: 600; }
-    h1 { margin: 2px 0 0; font-size: clamp(24px, 3vw, 31px); letter-spacing: -.045em; line-height: 1.2; }
+    .eyebrow { color: var(--brand); font-size: 11px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; }
+    h1 { margin: 2px 0 0; font-size: clamp(23px, 3vw, 30px); letter-spacing: -.04em; line-height: 1.2; }
     h2 { margin: 0; font-size: 16px; letter-spacing: -.025em; }
     h3 { margin: 0; font-size: 14px; }
     p { margin: 0; }
     .top-actions { display: flex; align-items: center; gap: 9px; }
-    .today-label { color: var(--muted); font-size: 12px; }
+    .today-label { color: var(--muted); font-size: 12px; font-weight: 500; }
     .button, .icon-button {
       display: inline-flex;
       min-height: 38px;
@@ -291,30 +353,35 @@
       justify-content: center;
       gap: 7px;
       padding: 8px 13px;
-      border: 1px solid var(--line);
+      border: 1px solid var(--border-glass);
       border-radius: 10px;
-      background: var(--surface);
+      background: var(--surface-glass-strong);
       color: var(--ink);
       cursor: pointer;
       font-size: 12px;
       font-weight: 650;
       text-decoration: none;
+      box-shadow: var(--border-highlight);
       transform: translateZ(0);
-      will-change: transform;
     }
-    .button:hover, .icon-button:hover { border-color: var(--brand); }
+    .button:hover, .icon-button:hover { border-color: color-mix(in srgb, var(--brand) 55%, var(--border-glass)); }
     .button:active, .icon-button:active { transform: translateY(1px); }
-    .button.primary { border-color: var(--brand); background: var(--brand); color: #fff; }
-    .button.soft { border-color: transparent; background: var(--brand-soft); color: var(--brand); }
-    .button.good { border-color: transparent; background: var(--green-soft); color: var(--green); }
-    .button.warn { border-color: transparent; background: var(--amber-soft); color: var(--amber); }
-    .button.danger { border-color: transparent; background: var(--red-soft); color: var(--red); }
+    .button.primary {
+      border-color: color-mix(in srgb, var(--brand) 85%, #000);
+      background: linear-gradient(135deg, var(--brand), var(--brand-2));
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 6px 16px -4px color-mix(in srgb, var(--brand) 42%, transparent);
+    }
+    .button.soft { border-color: color-mix(in srgb, var(--brand) 22%, transparent); background: var(--brand-soft); color: var(--brand); box-shadow: none; }
+    .button.good { border-color: color-mix(in srgb, var(--green) 22%, transparent); background: var(--green-soft); color: var(--green); box-shadow: none; }
+    .button.warn { border-color: color-mix(in srgb, var(--amber) 24%, transparent); background: var(--amber-soft); color: var(--amber); box-shadow: none; }
+    .button.danger { border-color: color-mix(in srgb, var(--red) 24%, transparent); background: var(--red-soft); color: var(--red); box-shadow: none; }
     .button.small { min-height: 32px; padding: 6px 10px; font-size: 11px; }
     .button:disabled { opacity: .48; cursor: not-allowed; }
     .page { display: none; }
-    .page.active { display: block; animation: appear .25s cubic-bezier(0.2, 0.8, 0.2, 1); will-change: transform, opacity; transform: translateZ(0); }
-    @keyframes appear { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
-    .page-intro { margin: -18px 0 22px; color: var(--muted); }
+    .page.active { display: block; animation: appear .22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    @keyframes appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .page-intro { margin: -8px 0 20px; color: var(--muted); }
     .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
     .span-12 { grid-column: span 12; }
     .span-8 { grid-column: span 8; }
@@ -324,17 +391,33 @@
     .span-4 { grid-column: span 4; }
     .card {
       min-width: 0;
-      padding: 19px;
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      background: var(--surface);
-      box-shadow: var(--shadow);
-      transform: translateZ(0);
+      padding: 20px;
+      border: 1px solid var(--border-glass);
+      border-radius: 18px;
+      background: var(--surface-frosted);
+      backdrop-filter: blur(14px) saturate(135%);
+      -webkit-backdrop-filter: blur(14px) saturate(135%);
+      box-shadow: var(--border-highlight), var(--shadow);
       transition: transform .2s cubic-bezier(0.2, 0.8, 0.4, 1), box-shadow .2s ease, border-color .2s ease;
     }
-    .card:hover { transform: translateY(-2px); box-shadow: 0 16px 40px rgb(34 45 77 / 8%); border-color: color-mix(in srgb, var(--brand) 25%, var(--line)); }
+    .card:hover { transform: translateY(-2px); box-shadow: var(--border-highlight), 0 18px 42px -12px rgb(20 30 62 / 14%); border-color: color-mix(in srgb, var(--brand) 36%, var(--border-glass)); }
     .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
     .card-subtitle { margin-top: 3px; color: var(--muted); font-size: 12px; }
+    .preset-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding: 15px 18px;
+      border: 1px solid color-mix(in srgb, var(--brand) 32%, var(--border-glass));
+      border-radius: 16px;
+      background: var(--surface-glass-strong);
+      box-shadow: var(--border-highlight), var(--shadow);
+    }
+    .preset-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 280px; justify-content: flex-end; }
+    .preset-controls select { width: auto; min-width: 220px; flex: 1 1 210px; max-width: 320px; }
     .summary-card { min-height: 154px; }
     .summary-kicker { color: var(--muted); font-size: 12px; font-weight: 600; }
     .summary-value { margin-top: 9px; font-size: 32px; font-weight: 750; letter-spacing: -.06em; line-height: 1; }
@@ -362,7 +445,15 @@
     .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 26px 0 13px; }
     .section-heading:first-child { margin-top: 0; }
     .subject-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 13px; }
-    .subject-card { padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+    .subject-card {
+      padding: 16px;
+      border: 1px solid var(--border-glass);
+      border-radius: 15px;
+      background: var(--surface-glass-strong);
+      box-shadow: var(--border-highlight), 0 4px 14px rgb(20 30 62 / 4%);
+      transition: border-color .18s ease, transform .18s ease;
+    }
+    .subject-card:hover { border-color: color-mix(in srgb, var(--brand) 38%, var(--border-glass)); }
     .subject-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
     .subject-name { overflow-wrap: anywhere; font-weight: 700; }
     .subject-percent { margin-top: 15px; font-size: 27px; font-weight: 750; letter-spacing: -.05em; }
@@ -489,7 +580,7 @@
     .legend-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
     .legend-dot.holiday-dot { background: var(--amber); }
     .calendar-selection { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-    .alert-card { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; padding: 14px; border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: 12px; background: var(--surface); }
+    .alert-card { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; padding: 14px 16px; border: 1px solid var(--border-glass); border-left: 4px solid var(--brand); border-radius: 14px; background: var(--surface-glass-strong); box-shadow: var(--border-highlight), 0 4px 14px rgb(20 30 62 / 4%); }
     .alert-card.warning { border-left-color: var(--amber); }
     .alert-card.danger { border-left-color: var(--red); }
     .alert-symbol { font-size: 16px; }
@@ -507,24 +598,27 @@
       bottom: 20px;
       max-width: min(420px, calc(100vw - 32px));
       padding: 12px 16px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--surface);
-      box-shadow: var(--shadow);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--border-highlight), var(--shadow);
       font-size: 12px;
+      font-weight: 550;
     }
     .toast.error { border-color: var(--red); color: var(--red); }
     .toast[hidden] { display: none; }
     dialog {
-      width: min(440px, calc(100vw - 28px));
+      width: min(460px, calc(100vw - 24px));
       padding: 0;
-      border: 1px solid var(--line);
-      border-radius: 20px;
-      background: var(--surface-frosted);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass);
+      border-radius: 22px;
+      background: var(--surface-glass-strong);
+      backdrop-filter: blur(16px) saturate(145%);
+      -webkit-backdrop-filter: blur(16px) saturate(145%);
       color: var(--ink);
-      box-shadow: 0 24px 60px rgb(0 0 0 / 22%);
+      box-shadow: var(--border-highlight), 0 26px 65px rgb(0 0 0 / 26%);
     }
     dialog::backdrop { background: rgba(17, 22, 37, 0.5); }
     .dialog-content { padding: 22px; }
@@ -736,21 +830,23 @@
       .span-4 { grid-column: span 6; }
     }
     @media (max-width: 650px) {
-      .sidebar, .top-nav .nav-link, .day-tab, dialog {
+      .topbar { padding: 12px 14px; border-radius: 16px; gap: 11px; margin-bottom: 18px; }
+      .sidebar, .topbar, .day-tab, dialog {
         -webkit-backdrop-filter: blur(8px);
         backdrop-filter: blur(8px);
       }
-      main { width: 100%; padding: 18px 16px 40px; }
-      .topbar { gap: 12px; margin-bottom: 20px; }
-      .topbar-main { align-items: flex-start; }
+      main { width: 100%; padding: 14px 12px 44px; }
+      .topbar-main { align-items: flex-start; gap: 10px; }
       .top-actions { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
       .today-label { font-size: 10px; }
       .top-actions .button { min-height: 34px; padding: 6px 9px; }
       .top-actions .today-label { display: none; }
-      .top-nav { margin-right: -16px; padding-right: 16px; }
-      .top-nav .nav-link { min-height: 38px; padding: 0 11px; font-size: 11px; }
+      .top-nav { padding: 4px; border-radius: 12px; }
+      .top-nav .nav-link { min-height: 36px; padding: 0 11px; font-size: 11px; }
       .span-4 { grid-column: span 12; }
-      .card { padding: 15px; border-radius: 14px; }
+      .card { padding: 15px; border-radius: 15px; }
+      .preset-banner { padding: 13px 14px; }
+      .preset-controls select { min-width: 0; width: 100%; max-width: none; }
       .summary-card { min-height: 132px; }
       .slot-row { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 7px; }
       .time-block { width: 76px; flex-basis: 76px; font-size: 10px; }
@@ -762,21 +858,27 @@
       .chat-window { bottom: calc(140px + env(safe-area-inset-bottom, 0)); right: 12px; width: calc(100vw - 24px); }
     }
     @media (hover: none), (pointer: coarse) {
-      *, *::before, *::after {
-        transition: none !important;
+      /* Avoid multi-card backdrop blur and hover lifts on touch/low-end mobile GPUs for 60fps scrolling */
+      .sidebar, .card, .day-tab, .subject-card, .alert-card {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background: var(--surface-glass-strong);
       }
-      .sidebar { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); }
-      .page.active { animation: none; will-change: auto; transform: none; }
-      .card, .button, .icon-button, .nav-link, .alert-card, .calendar-day, .day-tab {
+      .page.active { animation: none; }
+      .card, .card:hover, .subject-card:hover, .user-profile-badge:hover {
         transform: none;
-        transition: none !important;
+        box-shadow: var(--border-highlight), 0 4px 14px rgb(20 30 62 / 7%);
       }
-      .card { box-shadow: 0 2px 8px rgb(34 45 77 / 5%); }
-      .card:hover { transform: none; box-shadow: 0 2px 8px rgb(34 45 77 / 5%); }
-      dialog { -webkit-backdrop-filter: none; backdrop-filter: none; }
-      .top-nav, .day-tabs { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      .topbar, .card, .sidebar, .day-tab, dialog, .toast, .user-profile-badge {
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+        background: var(--surface) !important;
+      }
     }
     @media (prefers-reduced-motion: reduce) {
+      body::before { animation: none !important; }
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
   </style>
@@ -1007,7 +1109,7 @@
   <dialog id="profile-dialog" aria-labelledby="profile-title">
     <form class="dialog-content" id="profile-form">
       <h2 id="profile-title">Student Profile</h2>
-      <p>Update your display name, semester, and branch.</p>
+      <p>Update your display name, semester, branch, and class section.</p>
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
         <img id="profile-modal-avatar" src="../assets/icon-192.png" class="user-avatar" style="width:44px;height:44px" alt="Avatar">
         <div>
@@ -1016,16 +1118,33 @@
         </div>
       </div>
       <div class="field">
+        <label for="profile-preset-select">Class Section Timetable Preset</label>
+        <select id="profile-preset-select" name="sectionPreset">
+          <option value="">Custom / Keep current timetable</option>
+          <option value="sem5-cse-c">Sem 5 · CSE · C Section</option>
+          <option value="sem5-cse-a">Sem 5 · CSE · A Section</option>
+          <option value="sem5-cse-b">Sem 5 · CSE · B Section</option>
+          <option value="sem5-aiml">Sem 5 · AIML</option>
+          <option value="sem5-ec">Sem 5 · EC / ECE</option>
+        </select>
+      </div>
+      <div class="field">
         <label for="profile-name-input">Your Name</label>
         <input id="profile-name-input" name="studentName" type="text" maxlength="80" placeholder="e.g. John Doe" required>
       </div>
-      <div class="field">
-        <label for="profile-sem-input">Semester / Sem</label>
-        <input id="profile-sem-input" name="semester" type="text" maxlength="30" placeholder="e.g. Semester 5 / Sem 5">
-      </div>
-      <div class="field">
-        <label for="profile-branch-input">Branch / Stream</label>
-        <input id="profile-branch-input" name="branch" type="text" maxlength="50" placeholder="e.g. Computer Science / CSE">
+      <div style="display:grid;grid-template-columns:1fr 1fr 0.8fr;gap:10px">
+        <div class="field">
+          <label for="profile-sem-input">Semester</label>
+          <input id="profile-sem-input" name="semester" type="text" maxlength="30" placeholder="e.g. Sem 5">
+        </div>
+        <div class="field">
+          <label for="profile-branch-input">Branch</label>
+          <input id="profile-branch-input" name="branch" type="text" maxlength="50" placeholder="e.g. CSE, AIML, EC">
+        </div>
+        <div class="field">
+          <label for="profile-section-input">Section</label>
+          <input id="profile-section-input" name="section" type="text" maxlength="20" placeholder="e.g. A, B, C">
+        </div>
       </div>
       <div class="field">
         <label for="profile-gemini-input">Gemini API Key (Optional)</label>
@@ -1116,19 +1235,113 @@
           <input ${idAttr} ${nameAttr} class="custom-date-input" type="date" value="${value}" ${changeAttr} ${extraAttrs}>
         </div>`;
       }
-      const newData = () => ({
-        version: 1,
-        studentName: "",
-        semester: "",
-        branch: "",
-        timetable: DAYS.map(() => Array(7).fill("")),
-        attendance: {},
-        extras: {},
-        notified: {},
-        timetableOverrides: {},
-        dayOverrides: {},
-        dayUndo: {}
-      });
+      const SECTION_PRESETS = [
+        {
+          id: "sem5-cse-c",
+          label: "Sem 5 · CSE · C Section",
+          semester: "Sem 5",
+          branch: "CSE",
+          section: "C",
+          timetable: [
+            ["4P", "4P", "1L", "3L", "", "", ""],
+            ["5L", "3L", "7L", "8L", "6P", "6P", ""],
+            ["", "", "1L", "2L", "", "", ""],
+            ["", "1L", "2L", "7L", "3T", "5L", ""],
+            ["2P", "2P", "3L", "5L", "2L", "", ""],
+            ["", "", "", "", "", "", ""]
+          ]
+        },
+        {
+          id: "sem5-cse-a",
+          label: "Sem 5 · CSE · A Section",
+          semester: "Sem 5",
+          branch: "CSE",
+          section: "A",
+          timetable: null
+        },
+        {
+          id: "sem5-cse-b",
+          label: "Sem 5 · CSE · B Section",
+          semester: "Sem 5",
+          branch: "CSE",
+          section: "B",
+          timetable: null
+        },
+        {
+          id: "sem5-aiml",
+          label: "Sem 5 · AIML",
+          semester: "Sem 5",
+          branch: "AIML",
+          section: "",
+          timetable: null
+        },
+        {
+          id: "sem5-ec",
+          label: "Sem 5 · EC / ECE",
+          semester: "Sem 5",
+          branch: "EC",
+          section: "",
+          timetable: null
+        }
+      ];
+
+      function normalizeSemesterToken(raw) {
+        const clean = String(raw || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (!clean) return "";
+        const match = clean.match(/(\d+)/);
+        if (match && (clean.includes("sem") || clean === match[1])) return `sem${match[1]}`;
+        return clean;
+      }
+
+      function normalizeBranchToken(raw) {
+        const clean = String(raw || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (!clean) return "";
+        if (["cse", "csc", "cs", "computerscience", "computerscienceandengineering"].includes(clean)) return "cse";
+        if (["aiml", "aiandml", "artificialintelligenceandmachinelearning"].includes(clean)) return "aiml";
+        if (["ec", "ece", "electronics", "electronicsandcommunication"].includes(clean)) return "ec";
+        return clean;
+      }
+
+      function normalizeSectionToken(raw) {
+        let clean = String(raw || "").toLowerCase().replace(/\b(sec|section)\b/g, "").replace(/[^a-z0-9]/g, "");
+        return clean;
+      }
+
+      function findSectionPreset(semester, branch, section) {
+        const semTok = normalizeSemesterToken(semester);
+        const branchTok = normalizeBranchToken(branch);
+        const secTok = normalizeSectionToken(section);
+        if (!semTok || !branchTok) return null;
+        return SECTION_PRESETS.find((preset) => {
+          const pSem = normalizeSemesterToken(preset.semester);
+          const pBranch = normalizeBranchToken(preset.branch);
+          const pSec = normalizeSectionToken(preset.section);
+          if (pSem !== semTok || pBranch !== branchTok) return false;
+          if (!pSec) return true;
+          return pSec === secTok;
+        }) || null;
+      }
+
+      function getSectionPresetById(id) {
+        return SECTION_PRESETS.find((preset) => preset.id === id) || null;
+      }
+
+      function newData() {
+        return {
+          version: 1,
+          studentName: "",
+          semester: "",
+          branch: "",
+          section: "",
+          timetable: DAYS.map(() => Array(7).fill("")),
+          attendance: {},
+          extras: {},
+          notified: {},
+          timetableOverrides: {},
+          dayOverrides: {},
+          dayUndo: {}
+        };
+      }
 
       let data;
       let storageError = "";
@@ -1207,6 +1420,7 @@
         const studentName = typeof imported.studentName === "string" ? imported.studentName : (typeof imported.name === "string" ? imported.name : "");
         const semester = typeof imported.semester === "string" ? imported.semester : (typeof imported.sem === "string" ? imported.sem : "");
         const branch = typeof imported.branch === "string" ? imported.branch : (typeof imported.stream === "string" ? imported.stream : "");
+        const section = typeof imported.section === "string" ? imported.section : (typeof imported.sec === "string" ? imported.sec : "");
 
         let timetable = imported.timetable;
         if (timetable && !Array.isArray(timetable) && typeof timetable === "object") {
@@ -1271,11 +1485,12 @@
         const notified = typeof imported.notified === "object" && imported.notified ? imported.notified : {};
         const saturdayHolidayClasses = Boolean(imported.saturdayHolidayClasses);
 
-        return {
+        const normalizedObj = {
           version: 1,
           studentName,
           semester,
           branch,
+          section,
           timetable,
           attendance,
           extras,
@@ -1285,6 +1500,7 @@
           dayUndo,
           saturdayHolidayClasses
         };
+        return deduplicateDataSubjects(normalizedObj);
       }
 
       function validData(value) {
