@@ -2726,66 +2726,64 @@
       async function callGeminiAPI(payload) {
         const apiKey = getGeminiApiKey();
         const models = [
-          "gemini-3.8-flash",
-          "gemini-3.6-flash",
-          "gemini-3.5-flash-lite"
+          { name: "gemini-3.5-flash-lite", thinkingLevel: "MINIMAL" },
+          { name: "gemini-3.6-flash", thinkingLevel: "MINIMAL" },
+          { name: "gemini-3.8-flash", thinkingLevel: "LOW" }
         ];
         const totalTimeoutMs = 45_000;
-        const attemptTimeoutMs = 20_000;
+        const attemptTimeoutMs = 15_000;
         const deadline = Date.now() + totalTimeoutMs;
         let lastError = null;
         for (const model of models) {
-          for (let attempt = 1; attempt <= 2; attempt += 1) {
-            const remainingMs = deadline - Date.now();
-            if (remainingMs <= 0) {
-              const timeoutError = new Error("Gemini timed out before it could finish.");
-              timeoutError.kind = "timeout";
-              throw timeoutError;
-            }
+          const remainingMs = deadline - Date.now();
+          if (remainingMs <= 0) break;
 
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), Math.min(attemptTimeoutMs, remainingMs));
-            let response;
-            let responseText;
-            try {
-              response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
-                signal: controller.signal
-              });
-              responseText = await response.text();
-            } catch (err) {
-              if (controller.signal.aborted) {
-                lastError = new Error("Gemini took too long to respond.");
-                lastError.kind = "timeout";
-                console.warn(`Gemini model ${model} timed out on attempt ${attempt}.`);
-                if (attempt < 2 && Date.now() < deadline) continue;
-                throw lastError;
-              }
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), Math.min(attemptTimeoutMs, remainingMs));
+          const modelPayload = {
+            ...payload,
+            generationConfig: {
+              ...payload.generationConfig,
+              thinkingConfig: { ...(payload.generationConfig?.thinkingConfig || {}), thinkingLevel: model.thinkingLevel }
+            }
+          };
+          let response;
+          let responseText;
+          try {
+            response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model.name}:generateContent?key=${apiKey}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(modelPayload),
+              signal: controller.signal
+            });
+            responseText = await response.text();
+          } catch (err) {
+            if (controller.signal.aborted) {
+              lastError = new Error("Gemini took too long to respond.");
+              lastError.kind = "timeout";
+              console.warn(`Gemini model ${model.name} timed out; trying the next model.`);
+            } else {
               lastError = new Error("Could not reach Gemini. Check your internet connection and try again.", { cause: err });
-              console.warn(`Gemini request to ${model} failed on attempt ${attempt}.`, err);
-              if (attempt < 2 && Date.now() < deadline) continue;
-              throw lastError;
-            } finally {
-              clearTimeout(timeout);
+              console.warn(`Gemini request to ${model.name} failed; trying the next model.`, err);
             }
-
-            let responseData = {};
-            try { responseData = responseText ? JSON.parse(responseText) : {}; } catch (error) {}
-            if (response.ok) return responseData;
-
-            const apiError = responseData?.error || {};
-            lastError = new Error(apiError.message || `Gemini request failed (HTTP ${response.status}).`);
-            lastError.status = response.status;
-            lastError.apiStatus = apiError.status || "";
-            lastError.apiCode = apiError.code || response.status;
-
-            const isRetryable = [404, 429, 500, 502, 503, 504].includes(response.status);
-            if (!isRetryable) throw lastError;
-            console.warn(`Gemini model ${model} returned HTTP ${response.status}; trying the next supported model.`);
-            break;
+            continue;
+          } finally {
+            clearTimeout(timeout);
           }
+
+          let responseData = {};
+          try { responseData = responseText ? JSON.parse(responseText) : {}; } catch (error) {}
+          if (response.ok) return responseData;
+
+          const apiError = responseData?.error || {};
+          lastError = new Error(apiError.message || `Gemini request failed (HTTP ${response.status}).`);
+          lastError.status = response.status;
+          lastError.apiStatus = apiError.status || "";
+          lastError.apiCode = apiError.code || response.status;
+
+          const isRetryable = [404, 429, 500, 502, 503, 504].includes(response.status);
+          if (!isRetryable) throw lastError;
+          console.warn(`Gemini model ${model.name} returned HTTP ${response.status}; trying the next supported model.`);
         }
         throw lastError || new Error("Gemini could not process this request. Please try again.");
       }
@@ -2806,7 +2804,7 @@
           return "The Gemini API quota or rate limit has been reached. Wait a little, check the project's usage limits, and try again.";
         }
         if (error?.kind === "timeout" || message.includes("timed out")) {
-          return "Gemini took too long to respond. I stopped the request after a limited retry. Try a smaller, clearer image or send it again in a moment.";
+          return "Gemini did not respond in time after trying the available models. Please try again in a moment. If this keeps happening, check your connection and Gemini API status.";
         }
         if ([500, 502, 503, 504].includes(status)) return "Gemini is temporarily busy. Please wait a moment and try again.";
         if (message.includes("no readable text") || message.includes("unreadable timetable response")) {
@@ -2890,7 +2888,7 @@
           const userParts = [{ text: promptStr }];
           if (imagePart) userParts.push(imagePart);
 
-          const contents = chatHistory.map(item => ({
+          const contents = chatHistory.slice(-8).map(item => ({
             role: item.role,
             parts: item.parts.map(p => p.inlineData ? { text: "[Image attached]" } : p)
           }));
