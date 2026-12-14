@@ -2902,7 +2902,7 @@
           let promptStr = `User request: ${text || "Process this image"}\n\nCurrent timetable (6 days Mon-Sat, 7 periods each):\n${currentTimetableStr}\n\nDays: ${DAYS.join(', ')}\nPeriods: ${PERIODS.map(p => p.start + '-' + p.end).join(', ')}`;
 
           if (hasImage) {
-             promptStr = `Analyze the whole image and create me a JSON format timetable that works on my project. Ignore the subject codes, include only the day and timings and the 1L, 2L subject names. Do not include subject codes or subject names, only include the 1L or 2L, the day and the timings and do not include anything else in the timetable.\n\n${promptStr}`;
+             promptStr = `Import the complete timetable from the attached image. Inspect all six day rows and every scheduled cell. Extract ALL subjects, classes, labs, tutorials, activities, and other entries; do not restrict extraction to 1L/2L or any other codes. Preserve each printed cell label exactly, including codes and parenthetical room/group text (for example, 5L(506)); use the legend to help read entries and never omit a scheduled cell. The app stores Monday-Saturday as six rows of seven teaching periods: 08:55-09:50, 09:50-10:45, 11:05-12:00, 12:00-13:00, 14:00-14:55, 14:55-15:50, 15:50-16:45. Match cells by printed times, skipping tea and lunch break columns. Repeat a label in both slots when the printed cell spans two teaching periods. Use an empty string for blank cells and cells marked - (do not write the dash). This full timetable image is the source of truth: return a complete replacement 6-by-7 timetable and leave no old values in image cells that are blank. Keep Monday-Saturday and period order.\n\n${promptStr}`;
           }
 
           const userParts = [{ text: promptStr }];
@@ -2918,7 +2918,7 @@
             system_instruction: {
               parts: [
                 {
-                  text: "You are a timetable assistant. Update the provided timetable JSON according to the user request. Respond ONLY with a valid JSON object containing 'message' (explaining what changed) and 'timetable' (the updated 6x7 array of strings). If no changes are needed, omit 'timetable'."
+                  text: "You are a careful timetable assistant. Follow the user's request and use the attached timetable image as the source of truth when present. For an image import, transcribe every scheduled class and activity across every day and period; never limit extraction to particular course codes. Preserve printed labels and codes, and represent each day as exactly seven teaching-period strings. Respond ONLY with a valid JSON object containing 'message' (a concise summary) and, when there are timetable changes, 'timetable' (the complete updated 6x7 array of strings)."
                 }
               ]
             },
@@ -2931,10 +2931,15 @@
                   message: { type: "STRING" },
                   timetable: {
                     type: "ARRAY",
-                    items: { type: "ARRAY", items: { type: "STRING" } }
+                    description: "Complete Monday-to-Saturday timetable with seven teaching periods per day.",
+                    items: {
+                      type: "ARRAY",
+                      description: "Exactly seven period labels; use an empty string for an unscheduled period.",
+                      items: { type: "STRING" }
+                    }
                   }
                 },
-                required: ["message"]
+                required: hasImage ? ["message", "timetable"] : ["message"]
               }
             }
           };
@@ -2961,8 +2966,14 @@
           });
 
           let proposed = null;
-          if (replyObj.timetable && JSON.stringify(replyObj.timetable) !== currentTimetableStr && replyObj.timetable.length === 6) {
-            proposed = replyObj.timetable;
+          if (replyObj.timetable !== undefined) {
+            const validTimetable = Array.isArray(replyObj.timetable) && replyObj.timetable.length === DAYS.length &&
+              replyObj.timetable.every((day) => Array.isArray(day) && day.length === PERIODS.length &&
+                day.every((subject) => typeof subject === "string" && subject.length <= 80));
+            if (!validTimetable) throw new Error("Gemini returned an unreadable timetable response. Try a clearer image.");
+          }
+          if (Array.isArray(replyObj.timetable) && JSON.stringify(replyObj.timetable) !== currentTimetableStr) {
+            proposed = replyObj.timetable.map((day) => day.map((subject) => subject.trim()));
             if (location.hash !== "#timetable") location.hash = "#timetable";
           }
           appendChat("bot", replyObj.message, proposed);
