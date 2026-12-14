@@ -1202,23 +1202,26 @@
       const esc = (value) => String(value).replace(/[&<>"']/g, (char) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       })[char]);
-      const SUBJECT_CODE_BY_SHORT_NUMBER = {
-        1: "BCS501",
-        2: "BCS502",
-        3: "BCS503",
-        4: "BCSL504",
-        5: "BCS515",
-        6: "BCS586",
-        7: "BRMK557",
-        8: "BCS508",
-        9: "BNSK559/BPEK559/BYOK559"
+      const SUBJECT_CODE_BY_SHORT_CODE = {
+        "1L": "BCS501", "1P": "BCS501", "1T": "BCS501",
+        "2L": "BCS502", "2P": "BCS502(Lab)", "2T": "BCS502",
+        "3L": "BCS503", "3P": "BCS503", "3T": "BCS503",
+        "4L": "BCSL504", "4P": "BCSL504", "4T": "BCSL504",
+        "5L": "BCS515", "5P": "BCS515", "5T": "BCS515",
+        "6L": "BCS586", "6P": "BCS586", "6T": "BCS586",
+        "7L": "BRMK557", "7P": "BRMK557", "7T": "BRMK557",
+        "8L": "BCS508", "8P": "BCS508", "8T": "BCS508",
+        "9L": "BNSK559/BPEK559/BYOK559", "9P": "BNSK559/BPEK559/BYOK559", "9T": "BNSK559/BPEK559/BYOK559"
       };
       const DASHBOARD_HIDDEN_SUBJECT_CODES = new Set(["12", "13", "14", "BNSK559/BPEK559/BYOK559"]);
       function canonicalSubjectCode(raw) {
         if (typeof raw !== "string") return "";
         const clean = raw.trim();
-        const match = clean.match(/^(\d{1,2})\s*[LPT](?:\s*\([^)]*\))*$/i);
-        if (match && SUBJECT_CODE_BY_SHORT_NUMBER[Number(match[1])]) return SUBJECT_CODE_BY_SHORT_NUMBER[Number(match[1])];
+        const match = clean.match(/^(\d{1,2})\s*([LPT])(?:\s*\([^)]*\))*$/i);
+        if (match && SUBJECT_CODE_BY_SHORT_CODE[`${match[1]}${match[2]}`.toUpperCase()]) {
+          return SUBJECT_CODE_BY_SHORT_CODE[`${match[1]}${match[2]}`.toUpperCase()];
+        }
+        if (/^BCS502\s*\(\s*LAB\s*\)(?:\s*\([^)]*\))*$/i.test(clean)) return "BCS502(Lab)";
         const officialCodeMatch = clean.match(/^((?:BCS501|BCS502|BCS503|BCSL504|BCS515|BCS586|BRMK557|BCS508|BNSK559|BPEK559|BYOK559)(?:\s*\/\s*(?:BCS501|BCS502|BCS503|BCSL504|BCS515|BCS586|BRMK557|BCS508|BNSK559|BPEK559|BYOK559))*)(?:\s*\([^)]*\))*$/i);
         return officialCodeMatch ? officialCodeMatch[1].replace(/\s*\/\s*/g, "/").toUpperCase() : clean;
       }
@@ -1268,7 +1271,7 @@
             ["BCS515", "BCS503", "BRMK557", "BCS508", "BCS586", "BCS586", ""],
             ["", "", "BCS501", "BCS502", "", "", ""],
             ["", "BCS501", "BCS502", "BRMK557", "BCS503", "BCS515", ""],
-            ["BCS502", "BCS502", "BCS503", "BCS515", "BCS502", "", ""],
+            ["BCS502(Lab)", "BCS502(Lab)", "BCS503", "BCS515", "BCS502", "", ""],
             ["", "", "", "", "", "", ""]
           ]
         },
@@ -1458,6 +1461,7 @@
             return cleanDay;
           });
         }
+        timetable[5] = Array(7).fill("");
 
         const attendance = {};
         if (imported.attendance && typeof imported.attendance === "object" && !Array.isArray(imported.attendance)) {
@@ -1500,7 +1504,8 @@
           });
         }
 
-        const timetableOverrides = typeof imported.timetableOverrides === "object" && imported.timetableOverrides ? imported.timetableOverrides : {};
+        const timetableOverrides = typeof imported.timetableOverrides === "object" && imported.timetableOverrides ? { ...imported.timetableOverrides } : {};
+        delete timetableOverrides[5];
         const dayOverrides = typeof imported.dayOverrides === "object" && imported.dayOverrides ? imported.dayOverrides : {};
         const dayUndo = typeof imported.dayUndo === "object" && imported.dayUndo ? imported.dayUndo : {};
         const notified = typeof imported.notified === "object" && imported.notified ? imported.notified : {};
@@ -1635,8 +1640,8 @@
 
       function getClasses(date) {
         const weekday = weekdayIndex(date);
-        const sourceDay = weekday === 5 && data.timetableOverrides[5] !== undefined ? data.timetableOverrides[5] : weekday;
-        const scheduled = weekday < 0 || (isHoliday(date) && !(weekday === 5 && data.saturdayHolidayClasses && data.timetableOverrides[5] !== undefined)) ? [] : data.timetable[sourceDay]
+        const sourceDay = weekday;
+        const scheduled = weekday < 0 || weekday === 5 || isHoliday(date) ? [] : data.timetable[sourceDay]
           .map((subject, slot) => subject.trim() ? {
             id: scheduledId(date, slot),
             slot,
@@ -1645,7 +1650,7 @@
             status: recordFor(scheduledId(date, slot))?.status || ""
           } : null)
           .filter(Boolean);
-        const extras = (data.extras[date] || []).map((item) => ({
+        const extras = (weekday === 5 ? [] : (data.extras[date] || [])).map((item) => ({
           id: item.id,
           slot: item.slot,
           subject: recordFor(item.id)?.subject || item.subject,
@@ -1654,7 +1659,7 @@
         }));
         const knownIds = new Set([...scheduled, ...extras].map((item) => item.id));
         const savedClasses = Object.entries(data.attendance)
-          .filter(([id, record]) => record.date === date && id.startsWith(`class:${date}:`) && !knownIds.has(id))
+          .filter(([id, record]) => weekday !== 5 && record.date === date && id.startsWith(`class:${date}:`) && !knownIds.has(id))
           .map(([id, record]) => ({ id, slot: record.slot, subject: record.subject, extra: false, status: record.status }));
         const all = [...scheduled, ...extras, ...savedClasses].sort((a, b) => a.slot - b.slot || Number(a.extra) - Number(b.extra));
         const dayStatus = data.dayOverrides?.[date];
@@ -1839,16 +1844,16 @@
         const wholeDayStatus = data.dayOverrides?.[selectedDate] || "";
         return `${pageIntro("")}
           <div class="date-toolbar"><div><h2>${esc(humanDate(selectedDate))}</h2><p class="card-subtitle">${holiday ? "Holiday · no regular classes" : "Daily class record"}</p></div>${renderCustomDatePicker("attendance-date-picker", selectedDate, "attendance-date", 'aria-label="Choose attendance date"')}</div>
-          <section class="card"><div class="card-head"><div><h2>Classes for this date</h2><p class="card-subtitle">Timings are fixed; only subject names can be changed.</p></div><button class="button small soft" type="button" data-action="extra-open" data-date="${selectedDate}">＋ Extra class</button></div>
+          <section class="card"><div class="card-head"><div><h2>Classes for this date</h2><p class="card-subtitle">Timings are fixed; only subject names can be changed.</p></div><button class="button small soft" type="button" data-action="extra-open" data-date="${selectedDate}" ${weekdayIndex(selectedDate) === 5 ? "disabled" : ""}>＋ Extra class</button></div>
             ${classes.length ? `<div class="class-actions" style="justify-content:flex-start;margin-bottom:14px"><button class="button small danger" type="button" data-action="whole-day" data-status="absent" data-date="${selectedDate}">Mark whole day absent</button><button class="button small" type="button" data-action="whole-day" data-status="cancelled" data-date="${selectedDate}">Cancel whole day</button>${wholeDayStatus ? `<button class="button small soft" type="button" data-action="whole-day" data-status="clear" data-date="${selectedDate}">Undo whole-day action</button>` : ""}</div>` : ""}
-            ${classes.length ? `<div class="class-list">${classes.map((item) => classRow(item, selectedDate)).join("")}</div>` : emptyState(holiday ? "It's a holiday" : "No classes scheduled", holiday ? "Sundays and the 1st and 3rd Saturdays are holidays." : "Choose another date or add an extra class for this date.")}</section>
+            ${classes.length ? `<div class="class-list">${classes.map((item) => classRow(item, selectedDate)).join("")}</div>` : emptyState(holiday ? "It's a holiday" : "No classes scheduled", holiday ? "Sundays and the 1st and 3rd Saturdays are holidays." : weekdayIndex(selectedDate) === 5 ? "Saturday is kept free of classes." : "Choose another date or add an extra class for this date.")}</section>
           <div class="section-heading"><div><h2>Subject attendance</h2><p class="card-subtitle">Goal: ${THRESHOLD}% for each subject · cancelled classes do not count</p></div></div>
           ${stats.length ? `<div class="subject-grid">${stats.map(subjectCard).join("")}</div>` : emptyState("No subjects yet", 'Add your subjects in <a href="#timetable">Timetable</a> to begin tracking.')}`;
       }
 
       function timetablePage() {
         const day = selectedDay;
-        const values = timetableDraft ? timetableDraft[day] : data.timetable[day];
+        const values = day === 5 ? Array(7).fill("") : timetableDraft ? timetableDraft[day] : data.timetable[day];
         const dirty = timetableDraft ? timetableDraft.some((dayArr, dIdx) => dayArr.some((val, sIdx) => val !== data.timetable[dIdx][sIdx])) : false;
         const tabs = DAYS.map((name, index) =>
           `<button class="day-tab" type="button" aria-pressed="${index === day}" data-action="select-weekday" data-day="${index}">${SHORT_DAYS[index]}</button>`
@@ -1856,19 +1861,19 @@
         const slots = PERIODS.map((period, index) => `<div class="slot-row">
           <div class="time-block">${period.start}<br>${period.end}</div>
           <label class="sr-only" for="subject-${index}">${DAYS[day]} period ${index + 1} subject</label>
-          <input id="subject-${index}" class="subject-entry" type="text" maxlength="80" value="${esc(values[index])}" placeholder="Add subject name" data-slot="${index}" autocomplete="off">
+          <input id="subject-${index}" class="subject-entry" type="text" maxlength="80" value="${esc(values[index])}" placeholder="${day === 5 ? "Saturday is kept blank" : "Add subject name"}" data-slot="${index}" autocomplete="off" ${day === 5 ? "disabled" : ""}>
         </div>`).join("");
         return `${pageIntro("")}
           <div class="day-tabs" role="group" aria-label="Choose a weekday">${tabs}</div>
-          <section class="card"><div class="card-head"><div><h2>${DAYS[day]}</h2><p class="card-subtitle">Add a subject or leave the period empty.</p></div><span class="status-pill brand">7 fixed periods</span></div>
+          <section class="card"><div class="card-head"><div><h2>${DAYS[day]}</h2><p class="card-subtitle">${day === 5 ? "Saturday is kept free of classes." : "Add a subject or leave the period empty."}</p></div><span class="status-pill brand">${day === 5 ? "No classes" : "7 fixed periods"}</span></div>
             <div class="date-toolbar"><label for="copy-target">Copy this timetable to</label><select id="copy-target">${DAYS.map((name,index)=>`<option value="${index}" ${index===(day===0?1:0)?"selected":""}>${name}</option>`).join("")}</select><button class="button small soft" type="button" data-action="copy-timetable" data-source="${day}" data-target="${day===0?1:0}">Copy</button></div>
             <div class="slot-list">${slots}</div>
             <div class="timetable-save-row"><button class="button primary ${dirty ? "save-pending" : "save-idle"}" type="button" data-action="save-timetable" ${dirty ? "" : "disabled"}>Save timetable</button></div>
             <div class="break-note"><span aria-hidden="true">☕</span><span>Tea break 10:45–11:05 · Lunch 13:00–14:00</span></div>
           </section>
-          <section class="card" style="margin-top:16px"><div class="card-head"><div><h2>One-time classes</h2><p class="card-subtitle">Extra classes for a specific date; the weekly timetable stays unchanged.</p></div><button class="button small soft" type="button" data-action="extra-open" data-date="${selectedDate}">＋ Add extra</button></div>
+          <section class="card" style="margin-top:16px"><div class="card-head"><div><h2>One-time classes</h2><p class="card-subtitle">Extra classes for a specific date; the weekly timetable stays unchanged.</p></div><button class="button small soft" type="button" data-action="extra-open" data-date="${selectedDate}" ${weekdayIndex(selectedDate) === 5 ? "disabled" : ""}>＋ Add extra</button></div>
             <div class="date-toolbar"><label for="timetable-extra-date" class="sr-only">Choose date for one-time classes</label>${renderCustomDatePicker("timetable-extra-date", selectedDate, "timetable-date", 'aria-label="Choose date for one-time classes"')}<span class="card-subtitle">${esc(humanDate(selectedDate))}${isHoliday(selectedDate) ? " · Holiday" : ""}</span></div>
-            ${(data.extras[selectedDate] || []).length ? `<div class="class-list">${getClasses(selectedDate).filter((item) => item.extra).map((item) => classRow(item, selectedDate, "timetable")).join("")}</div>` : emptyState("No extra classes on this date", "Add one using an available fixed period.")}</section>
+            ${weekdayIndex(selectedDate) !== 5 && (data.extras[selectedDate] || []).length ? `<div class="class-list">${getClasses(selectedDate).filter((item) => item.extra).map((item) => classRow(item, selectedDate, "timetable")).join("")}</div>` : emptyState(weekdayIndex(selectedDate) === 5 ? "Saturday is kept free" : "No extra classes on this date", weekdayIndex(selectedDate) === 5 ? "One-time classes are unavailable on Saturdays." : "Add one using an available fixed period.")}</section>
           <section class="card" style="margin-top:16px"><div class="card-head"><div><h2>Multiple holidays</h2><p class="card-subtitle">Mark a date range as holidays.</p></div></div>
             <form id="holiday-range-form" style="display:grid;gap:12px">
               <div style="display:flex;gap:12px;align-items:flex-end">
@@ -2194,6 +2199,10 @@
       }
 
       function addExtra(date, slot, subject) {
+        if (weekdayIndex(date) === 5) {
+          showToast("Saturday is kept free of classes.", true);
+          return false;
+        }
         const cleanSubject = canonicalSubjectName(subject);
         if (!cleanSubject || cleanSubject.length > 80) {
           showToast("Enter a subject name of up to 80 characters.", true);
@@ -2222,7 +2231,9 @@
       function saveTimetable() {
         if (!timetableDraft) return;
         const old = data.timetable;
-        data.timetable = timetableDraft.map((dayArr) => dayArr.map((subject) => canonicalSubjectName(subject)));
+        data.timetable = timetableDraft.map((dayArr, dayIndex) => dayIndex === 5
+          ? Array(7).fill("")
+          : dayArr.map((subject) => canonicalSubjectName(subject)));
         if (!saveData()) {
           data.timetable = old;
           return;
@@ -2487,6 +2498,10 @@
           setWholeDay(button.dataset.date, button.dataset.status);
         } else if (action === "copy-timetable") {
           const target = Number(button.dataset.target), source = Number(button.dataset.source);
+          if (target === 5) {
+            showToast("Saturday is kept free of classes.", true);
+            return;
+          }
           if (!timetableDraft) timetableDraft = data.timetable.map(day => [...day]);
           timetableDraft[target] = [...timetableDraft[source]];
           selectedDay = target;
@@ -2540,6 +2555,7 @@
           const proposedJson = button.dataset.proposed;
           if (proposedJson) {
             timetableDraft = JSON.parse(proposedJson);
+            if (Array.isArray(timetableDraft) && timetableDraft.length === DAYS.length) timetableDraft[5] = Array(7).fill("");
             render();
             const saveBtn = $('[data-action="save-timetable"]');
             if (saveBtn) {
@@ -2922,7 +2938,7 @@
           let promptStr = `User request: ${text || "Process this image"}\n\nCurrent timetable (6 days Mon-Sat, 7 periods each):\n${currentTimetableStr}\n\nDays: ${DAYS.join(', ')}\nPeriods: ${PERIODS.map(p => p.start + '-' + p.end).join(', ')}`;
 
           if (hasImage) {
-             promptStr = `Import the complete timetable from the attached image. Inspect all six day rows and every scheduled cell. Extract ALL subjects, classes, labs, tutorials, activities, and other entries; do not restrict extraction to 1L/2L or any other codes. Map timetable course short codes to official subject codes: 1L/1P/1T=BCS501; 2L/2T=BCS502; 2P=BCS502(Lab); 3L/3P/3T=BCS503; 4L/4P/4T=BCSL504; 5L/5P/5T=BCS515; 6L/6P/6T=BCS586; 7L/7P/7T=BRMK557; 8L/8P/8T=BCS508. Ignore room/group text in parentheses, so 1L(506) and 1L(415) both become BCS501. Use official subject codes only in course cells, never short codes or subject names. For non-subject schedule items 10 and 11, preserve their printed numeric identifier because the legend provides no official subject code. **Do not include items 10T, 11T, 12, 13, 14, BNSK559, BPEK559, or BYOK559 at all.** Use the legend to read entries and never omit a scheduled cell. The app stores Monday-Saturday as six rows of seven teaching periods: 08:55-09:50, 09:50-10:45, 11:05-12:00, 12:00-13:00, 14:00-14:55, 14:55-15:50, 15:50-16:45. Match cells by printed times, skipping tea and lunch break columns. Repeat a label in both slots when the printed cell spans two teaching periods. Use an empty string for blank cells and cells marked - (do not write the dash). This full timetable image is the source of truth: return a complete replacement 6-by-7 timetable and leave no old values in image cells that are blank. Keep Monday-Saturday and period order.\n\n${promptStr}`;
+             promptStr = `Import the complete timetable from the attached image. Inspect all six day rows and every scheduled cell. Extract ALL subjects, classes, labs, tutorials, activities, and other entries; do not restrict extraction to 1L/2L or any other codes. Map timetable course short codes to official subject codes: 1L/1P/1T=BCS501; 2L/2T=BCS502; 2P=BCS502(Lab); 3L/3P/3T=BCS503; 4L/4P/4T=BCSL504; 5L/5P/5T=BCS515; 6L/6P/6T=BCS586; 7L/7P/7T=BRMK557; 8L/8P/8T=BCS508; 9L/9P/9T=BNSK559/BPEK559/BYOK559. Ignore room/group text in parentheses, so 1L(506) and 1L(415) both become BCS501. Use official subject codes only in course cells, never short codes or subject names. For entries without an official subject code, retain their compact printed identifier. Keep scheduled entries in the timetable; dashboard filtering is handled separately. Use the legend to read entries and never omit a scheduled cell. The app stores Monday-Saturday as six rows of seven teaching periods: 08:55-09:50, 09:50-10:45, 11:05-12:00, 12:00-13:00, 14:00-14:55, 14:55-15:50, 15:50-16:45. Match cells by printed times, skipping tea and lunch break columns. Repeat a label in both slots when the printed cell spans two teaching periods. Use an empty string for blank cells and cells marked - (do not write the dash). Never schedule any Saturday classes: the entire Saturday row (row 6) must contain seven empty strings, regardless of entries visible in the image. This full timetable image is the source of truth: return a complete replacement 6-by-7 timetable and leave no old values in image cells that are blank. Keep Monday-Saturday and period order.\n\n${promptStr}`;
           }
 
           const userParts = [{ text: promptStr }];
@@ -2938,7 +2954,7 @@
             system_instruction: {
               parts: [
                 {
-                  text: "You are a careful timetable assistant. Follow the user's request and use the attached timetable image as the source of truth when present. For an image import, transcribe every scheduled class and activity across every day and period; never limit extraction to particular course codes. Convert each known course short code to its official subject code, omit room/group suffixes, and use official codes instead of short codes or subject names. Represent each day as exactly seven teaching-period strings. Respond ONLY with a valid JSON object containing 'message' (a concise summary) and, when there are timetable changes, 'timetable' (the complete updated 6x7 array of strings)."
+                  text: "You are a careful timetable assistant. Follow the user's request and use the attached timetable image as the source of truth when present. For an image import, transcribe every scheduled class across Monday-Friday; the Saturday row must always contain seven empty strings, even if the image shows Saturday entries. Convert each known course short code to its official subject code, omit room/group suffixes, and use official codes instead of short codes or subject names. Represent each day as exactly seven teaching-period strings. Respond ONLY with a valid JSON object containing 'message' (a concise summary) and, when there are timetable changes, 'timetable' (the complete updated 6x7 array of strings)."
                 }
               ]
             },
@@ -2992,8 +3008,14 @@
                 day.every((subject) => typeof subject === "string" && subject.length <= 80));
             if (!validTimetable) throw new Error("Gemini returned an unreadable timetable response. Try a clearer image.");
           }
-          if (Array.isArray(replyObj.timetable) && JSON.stringify(replyObj.timetable) !== currentTimetableStr) {
-            proposed = replyObj.timetable.map((day) => day.map((subject) => canonicalSubjectCode(subject.trim())));
+          if (Array.isArray(replyObj.timetable)) {
+            const normalizedTimetable = replyObj.timetable.map((day) => day.map((subject) => canonicalSubjectCode(subject.trim())));
+            normalizedTimetable[5] = Array(7).fill("");
+            if (JSON.stringify(normalizedTimetable) === currentTimetableStr) {
+              appendChat("bot", replyObj.message);
+              return;
+            }
+            proposed = normalizedTimetable;
             if (location.hash !== "#timetable") location.hash = "#timetable";
           }
           appendChat("bot", replyObj.message, proposed);
