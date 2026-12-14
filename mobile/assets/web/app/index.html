@@ -1210,14 +1210,16 @@
         5: "BCS515",
         6: "BCS586",
         7: "BRMK557",
-        8: "BCS508"
+        8: "BCS508",
+        9: "BNSK559/BPEK559/BYOK559"
       };
+      const DASHBOARD_HIDDEN_SUBJECT_CODES = new Set(["12", "13", "14", "BNSK559/BPEK559/BYOK559"]);
       function canonicalSubjectCode(raw) {
         if (typeof raw !== "string") return "";
         const clean = raw.trim();
         const match = clean.match(/^(\d{1,2})\s*[LPT](?:\s*\([^)]*\))*$/i);
         if (match && SUBJECT_CODE_BY_SHORT_NUMBER[Number(match[1])]) return SUBJECT_CODE_BY_SHORT_NUMBER[Number(match[1])];
-        const officialCodeMatch = clean.match(/^((?:BCS501|BCS502|BCS503|BCSL504|BCS515|BCS586|BRMK557|BCS508)(?:\s*\/\s*(?:BCS501|BCS502|BCS503|BCSL504|BCS515|BCS586|BRMK557|BCS508))*)(?:\s*\([^)]*\))*$/i);
+        const officialCodeMatch = clean.match(/^((?:BCS501|BCS502|BCS503|BCSL504|BCS515|BCS586|BRMK557|BCS508|BNSK559|BPEK559|BYOK559)(?:\s*\/\s*(?:BCS501|BCS502|BCS503|BCSL504|BCS515|BCS586|BRMK557|BCS508|BNSK559|BPEK559|BYOK559))*)(?:\s*\([^)]*\))*$/i);
         return officialCodeMatch ? officialCodeMatch[1].replace(/\s*\/\s*/g, "/").toUpperCase() : clean;
       }
       const pad = (value) => String(value).padStart(2, "0");
@@ -1816,10 +1818,10 @@
       }
 
       function dashboardPage() {
-        const stats = subjectStats();
+        const stats = subjectStats().filter((item) => !DASHBOARD_HIDDEN_SUBJECT_CODES.has(item.subject));
         const todayClasses = getClasses(todayKey());
         const nextHeading = isHoliday(todayKey()) ? "Today · Holiday" : `Today's classes · ${humanDate(todayKey(), { day: "numeric", month: "short", year: "numeric" })}`;
-        const setup = allSubjects().length ? "" : `<div class="alert-card"><span class="alert-symbol">✦</span><div class="alert-body"><h3>Set up your weekly timetable</h3><p>Add subject names to fixed class periods. Your data stays on this device.</p><a class="button small soft" href="#timetable" style="margin-top:9px">Set up timetable</a></div></div>`;
+        const setup = stats.length ? "" : `<div class="alert-card"><span class="alert-symbol">✦</span><div class="alert-body"><h3>Set up your weekly timetable</h3><p>Add subject names to fixed class periods. Your data stays on this device.</p><a class="button small soft" href="#timetable" style="margin-top:9px">Set up timetable</a></div></div>`;
         const promptList = reminderPrompts();
         return `${setup}<div class="grid">
           <section class="card span-12"><div class="card-head"><div><h2>Subject attendance</h2><p class="card-subtitle">Attendance percentages and attended classes by subject</p></div><a class="button small" href="#attendance">View attendance</a></div>
