@@ -2752,15 +2752,15 @@
             if (response.status === 404 || errMsg.includes("not found")) {
               console.warn(`Model ${model} not found, trying next candidate...`);
               continue;
-            } else if (response.status === 429 || errMsg.includes("quota") || errMsg.includes("demand")) {
-              console.warn(`Model ${model} is overloaded (429), trying next candidate...`);
+            } else if (response.status === 429 || response.status === 503 || errMsg.includes("quota") || errMsg.includes("demand") || errMsg.includes("overloaded")) {
+              console.warn(`Model ${model} is overloaded (429/503), trying next candidate...`);
               continue;
             } else {
               throw lastError;
             }
           } catch (err) {
             lastError = err;
-            if (err.message && (err.message.includes("not found") || err.message.includes("quota") || err.message.includes("demand"))) {
+            if (err.message && (err.message.includes("not found") || err.message.includes("quota") || err.message.includes("demand") || err.message.includes("overloaded"))) {
               continue;
             }
             throw err;
