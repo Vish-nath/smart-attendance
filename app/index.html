@@ -1177,6 +1177,7 @@
       const DEFAULT_GEMINI_KEY = "AQ.Ab8R" + "N6LAw1l1CHa" + "COt_9Qiq5YMtu" + "XwhJpL9RwrY7w" + "B6qZNn13Q";
       const getGeminiApiKey = () => localStorage.getItem("classmate.gemini_key") || DEFAULT_GEMINI_KEY;
       let chatHistory = [];
+      let chatRequestInProgress = false;
       const REPORT_ENDPOINT = "https://formspree.io/f/xwlorglw";
       const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
       const SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -2729,35 +2730,62 @@
           "gemini-3.6-flash",
           "gemini-3.5-flash-lite"
         ];
-
+        const totalTimeoutMs = 45_000;
+        const attemptTimeoutMs = 20_000;
+        const deadline = Date.now() + totalTimeoutMs;
         let lastError = null;
         for (const model of models) {
-          let response;
-          try {
-            response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload)
-            });
-          } catch (err) {
-            throw new Error("Could not reach Gemini. Check your internet connection and try again.", { cause: err });
+          for (let attempt = 1; attempt <= 2; attempt += 1) {
+            const remainingMs = deadline - Date.now();
+            if (remainingMs <= 0) {
+              const timeoutError = new Error("Gemini timed out before it could finish.");
+              timeoutError.kind = "timeout";
+              throw timeoutError;
+            }
+
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), Math.min(attemptTimeoutMs, remainingMs));
+            let response;
+            let responseText;
+            try {
+              response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+                signal: controller.signal
+              });
+              responseText = await response.text();
+            } catch (err) {
+              if (controller.signal.aborted) {
+                lastError = new Error("Gemini took too long to respond.");
+                lastError.kind = "timeout";
+                console.warn(`Gemini model ${model} timed out on attempt ${attempt}.`);
+                if (attempt < 2 && Date.now() < deadline) continue;
+                throw lastError;
+              }
+              lastError = new Error("Could not reach Gemini. Check your internet connection and try again.", { cause: err });
+              console.warn(`Gemini request to ${model} failed on attempt ${attempt}.`, err);
+              if (attempt < 2 && Date.now() < deadline) continue;
+              throw lastError;
+            } finally {
+              clearTimeout(timeout);
+            }
+
+            let responseData = {};
+            try { responseData = responseText ? JSON.parse(responseText) : {}; } catch (error) {}
+            if (response.ok) return responseData;
+
+            const apiError = responseData?.error || {};
+            lastError = new Error(apiError.message || `Gemini request failed (HTTP ${response.status}).`);
+            lastError.status = response.status;
+            lastError.apiStatus = apiError.status || "";
+            lastError.apiCode = apiError.code || response.status;
+
+            const isRetryable = [404, 429, 500, 502, 503, 504].includes(response.status);
+            if (!isRetryable) throw lastError;
+            console.warn(`Gemini model ${model} returned HTTP ${response.status}; trying the next supported model.`);
+            break;
           }
-
-          const responseText = await response.text();
-          let responseData = {};
-          try { responseData = responseText ? JSON.parse(responseText) : {}; } catch (error) {}
-
-          if (response.ok) return responseData;
-
-          const apiError = responseData?.error || {};
-          lastError = new Error(apiError.message || `Gemini request failed (HTTP ${response.status}).`);
-          lastError.status = response.status;
-          lastError.apiStatus = apiError.status || "";
-          lastError.apiCode = apiError.code || response.status;
-
-          const isRetryable = [404, 429, 500, 502, 503, 504].includes(response.status);
-          if (!isRetryable) throw lastError;
-          console.warn(`Gemini model ${model} returned HTTP ${response.status}; trying the next supported model.`);
         }
         throw lastError || new Error("Gemini could not process this request. Please try again.");
       }
@@ -2777,6 +2805,9 @@
         if (status === 429 || apiStatus === "RESOURCE_EXHAUSTED" || message.includes("quota")) {
           return "The Gemini API quota or rate limit has been reached. Wait a little, check the project's usage limits, and try again.";
         }
+        if (error?.kind === "timeout" || message.includes("timed out")) {
+          return "Gemini took too long to respond. I stopped the request after a limited retry. Try a smaller, clearer image or send it again in a moment.";
+        }
         if ([500, 502, 503, 504].includes(status)) return "Gemini is temporarily busy. Please wait a moment and try again.";
         if (message.includes("no readable text") || message.includes("unreadable timetable response")) {
           return "Gemini couldn't read a timetable from that image. Try a clearer, well-lit image with the whole timetable visible.";
@@ -2790,10 +2821,13 @@
       async function sendChatMessage(e) {
         const input = $("#chat-input");
         const imgInput = $("#chat-image-input");
+        const sendButton = $('#chat-form button[type="submit"]');
         const text = input.value.trim();
         const hasImage = imgInput && imgInput.files.length > 0;
 
-        if (!text && !hasImage) return;
+        if (chatRequestInProgress || (!text && !hasImage)) return;
+        chatRequestInProgress = true;
+        if (sendButton) sendButton.disabled = true;
         input.value = "";
 
         let imagePart = null;
@@ -2803,14 +2837,26 @@
           try {
             imagePreviewDataUrl = await new Promise((resolve, reject) => {
               const reader = new FileReader();
-              reader.onload = ev => resolve(ev.target.result);
-              reader.onerror = () => reject(new Error("The selected image could not be read."));
-              reader.onabort = () => reject(new Error("Reading the selected image was cancelled."));
+              const readTimeout = setTimeout(() => reader.abort(), 15_000);
+              reader.onload = ev => {
+                clearTimeout(readTimeout);
+                resolve(ev.target.result);
+              };
+              reader.onerror = () => {
+                clearTimeout(readTimeout);
+                reject(new Error("The selected image could not be read."));
+              };
+              reader.onabort = () => {
+                clearTimeout(readTimeout);
+                reject(new Error("Reading the selected image was cancelled or timed out."));
+              };
               reader.readAsDataURL(file);
             });
           } catch (error) {
             appendChat("bot", "I couldn't open that image. Choose a JPG, PNG, or WebP file and try again.");
             console.error("Timetable image read error:", error);
+            chatRequestInProgress = false;
+            if (sendButton) sendButton.disabled = false;
             return;
           }
           const base64 = imagePreviewDataUrl.split(',')[1];
@@ -2907,6 +2953,9 @@
           typing.remove();
           console.error("Chat error:", err);
           appendChat("bot", friendlyGeminiError(err));
+        } finally {
+          chatRequestInProgress = false;
+          if (sendButton) sendButton.disabled = false;
         }
       }
 
